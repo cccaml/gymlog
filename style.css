@@ -751,3 +751,31 @@ article .wide[aria-current="step"] {
   text-align: center;
   padding: 6px;
 }
+.launch {
+  width: 100%;
+  text-align: left;
+  border-radius: 0;
+}
+.launch small:after {
+  content: "  ›";
+  color: var(--ink-accent);
+}
+.recap > small {
+  color: var(--ink-accent);
+}
+.recap h2 {
+  margin: 8px 0 16px;
+}
+.recap b,
+.recap small {
+  display: block;
+}
+.recap b {
+  font-size: 19px;
+}
+.recap summary {
+  font-size: 14px;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}

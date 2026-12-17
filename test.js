@@ -184,6 +184,22 @@ try {
     ["12", "12", "9"],
   );
   console.log("Flexiones OK");
+  await click("Finalizar entrenamiento");
+  await p.locator(".recap").first().getByText("33", { exact: true }).waitFor();
+  await click("Rutina");
+  await click("Pegar rutina");
+  await paste("Flexiones 3x12\nSentadilla 3x10");
+  await click("Guardar rutina");
+  await click("Hoy");
+  await click("Empezar entrenamiento");
+  await click("Dejar para después");
+  await p.locator(".work h2").getByText("Sentadilla").waitFor();
+  await click("Hice el ejercicio");
+  await click("Confirmar 3 series");
+  await has("✓ Ejercicio completado");
+  await click("Siguiente · Flexiones");
+  await p.locator(".work h2").getByText("Flexiones").waitFor();
+  console.log("Resumen y posponer OK");
 } finally {
   await browser.close();
   server.httpServer.close();

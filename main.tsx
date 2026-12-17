@@ -234,6 +234,51 @@ function Timer({ refresh }: { refresh: () => void }) {
     </section>
   );
 }
+function Recap({ session }: { session: Session }) {
+  const rows = session.items.flatMap(effective);
+  const volume = rows.reduce((v, r) => v + r.kg * r.r, 0);
+  const reps = rows.reduce((v, r) => v + r.r, 0);
+  return (
+    <section className="recap">
+      <small>
+        ✓ Sesión guardada · {Math.round((session.end - session.start) / 60000)}{" "}
+        min
+      </small>
+      <h2>{session.title}</h2>
+      <div className="line">
+        {[
+          ["Series", rows.length],
+          ["Reps", reps],
+          [
+            "kg totales",
+            volume.toLocaleString("es-CO", { maximumFractionDigits: 2 }),
+          ],
+        ].map(([label, value]) => (
+          <div key={label}>
+            <b>{value}</b>
+            <small>{label}</small>
+          </div>
+        ))}
+      </div>
+      <details>
+        <summary>Ver ejercicios</summary>
+        {session.items.map((y, i) => (
+          <div className="row" key={i}>
+            {y.name}
+            <sub>
+              {effective(y)
+                .map((r) => (r.kg ? r.kg + " kg × " : "") + r.r + " reps")
+                .join(" · ") || (y.skip ? "Saltado" : "Sin series efectivas")}
+            </sub>
+          </div>
+        ))}
+        <small>
+          Totales sin calentamientos. Para peso corporal solo se suma el lastre.
+        </small>
+      </details>
+    </section>
+  );
+}
 function App({ apply }: { apply: () => void }) {
   const [, render] = useState(0),
     refresh = () => render((v) => v + 1);
@@ -338,7 +383,7 @@ function App({ apply }: { apply: () => void }) {
     save();
     M("");
   }
-  function start(a: Day, title: string) {
+  function start(a: Day, title: string, from = 0) {
     const log = {
       title: a.title || title,
       day: today,
@@ -348,7 +393,7 @@ function App({ apply }: { apply: () => void }) {
     };
     d.sessions.push(log);
     save(log);
-    select(0);
+    select(from);
     navigator.storage?.persist?.().catch(() => {});
   }
   const add = (change = false) => {
@@ -442,8 +487,21 @@ function App({ apply }: { apply: () => void }) {
   const previous = x ? history(d, x.name, s?.start).slice(-3).reverse() : [];
   const noteKey = "_" + norm(x?.name ?? "");
   const finish = () => {
-    if (!s || !confirm("¿Finalizar con " + count(s) + " series registradas?"))
-      return;
+    if (!s || busy) return;
+    const left = s.items.filter(
+      (y) => !y.skip && y.rows.some((r) => !r.at && !r.warm),
+    );
+    const message = count(s)
+      ? "¿Finalizar con " +
+        count(s) +
+        " series registradas?" +
+        (left.length
+          ? " Quedan pendientes: " +
+            left.map((y) => y.name).join(", ") +
+            ". Se conservará solo lo realizado."
+          : "")
+      : "¿Cerrar esta sesión vacía? No contará como entrenamiento.";
+    if (!confirm(message)) return;
     s.end = Date.now();
     d.timer = 0;
     save(s);
@@ -517,6 +575,12 @@ function App({ apply }: { apply: () => void }) {
           <h1>{s?.title ?? title(day)}</h1>
           {!s ? (
             <>
+              {d.sessions
+                .filter((a) => a.day === today && a.end && count(a))
+                .reverse()
+                .map((a) => (
+                  <Recap key={a.start} session={a} />
+                ))}
               {!!day.list.length && (
                 <>
                   <p>
@@ -525,12 +589,20 @@ function App({ apply }: { apply: () => void }) {
                   </p>
                   <section>
                     {day.list.map((m, i) => (
-                      <div key={i} className="between row">
+                      <button
+                        key={i}
+                        className="between row launch"
+                        onClick={() => {
+                          if (confirm("¿Empezar la sesión por " + m.name + "?"))
+                            start(day, days[wd], i);
+                        }}
+                      >
                         {m.name}
                         <small>
-                          {m.n} × {m.min}–{m.max}
+                          {m.n} × {m.min}
+                          {m.max !== m.min ? "–" + m.max : ""}
                         </small>
-                      </div>
+                      </button>
                     ))}
                   </section>
                   <button
@@ -566,13 +638,6 @@ function App({ apply }: { apply: () => void }) {
               >
                 Entrenamiento libre
               </button>
-              {d.sessions
-                .filter((a) => a.day === today)
-                .map((a) => (
-                  <section key={a.start}>
-                    <Check /> {a.title} · {count(a)} series guardadas
-                  </section>
-                ))}
             </>
           ) : (
             <>
@@ -608,7 +673,8 @@ function App({ apply }: { apply: () => void }) {
                       </button>
                     </div>
                     <p>
-                      {x.g} · {x.n} × {x.min}–{x.max} · {x.sec} s
+                      {x.g} · {x.n} × {x.min}
+                      {x.max !== x.min ? "–" + x.max : ""} · {x.sec} s
                     </p>
                     {previous[0] && (
                       <sub>
@@ -768,6 +834,29 @@ function App({ apply }: { apply: () => void }) {
                   Siguiente · {s.items[pending].name}
                 </button>
               ) : null}
+              {x &&
+                next &&
+                !x.skip &&
+                s.items.some(
+                  (y) => y !== x && !y.skip && y.rows.some((r) => !r.at),
+                ) && (
+                  <button
+                    className="wide"
+                    disabled={busy}
+                    onClick={() => {
+                      s.items.splice(idx, 1);
+                      s.items.push(x);
+                      save(s);
+                      select(
+                        s.items.findIndex(
+                          (y) => !y.skip && y.rows.some((r) => !r.at),
+                        ),
+                      );
+                    }}
+                  >
+                    Dejar para después
+                  </button>
+                )}
               <button className="wide" onClick={() => add()}>
                 + Agregar ejercicio
               </button>
@@ -1042,7 +1131,11 @@ function App({ apply }: { apply: () => void }) {
                     {y.name} ·{" "}
                     {y.skip
                       ? "Saltado"
-                      : y.rows.filter((r) => r.at).length + "/" + y.rows.length}
+                      : y.rows.length && y.rows.every((r) => r.at)
+                        ? "✓ Hecho"
+                        : y.rows.some((r) => r.at)
+                          ? effective(y).length + " series hechas"
+                          : "Pendiente"}
                   </button>
                 ))}
                 {x && (
