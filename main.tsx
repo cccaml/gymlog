@@ -19,6 +19,7 @@ import {
   NotebookPen,
 } from "lucide-react";
 import {
+  columns,
   blank,
   days,
   groups,
@@ -965,6 +966,14 @@ function App({ apply }: { apply: () => void }) {
               schedule.map((a, i) => (a.list.length ? pick(a, i) : null))}
             {modal === "Pegar rutina" && (
               <>
+                <details>
+                  <summary>Formato de Excel</summary>
+                  <p>{columns.join(" · ")}</p>
+                  <p>
+                    Copia las celdas en ese orden, con o sin encabezados.
+                    Conserva las columnas vacías.
+                  </p>
+                </details>
                 <textarea
                   rows={10}
                   placeholder={
@@ -974,8 +983,8 @@ function App({ apply }: { apply: () => void }) {
                   onChange={(e) => R(e.target.value)}
                 />
                 <p>
-                  Solo se reemplazan los días incluidos. Usa un ejercicio por
-                  línea.
+                  Pega texto simple o copia las 11 columnas desde Excel. Solo se
+                  reemplazan los días incluidos.
                 </p>
                 <button
                   className="primary"
@@ -999,7 +1008,22 @@ function App({ apply }: { apply: () => void }) {
                   </button>
                 )}
                 {(!seen.length || issues.length > 0) && (
-                  <p>Revisa los días y el formato. {issues.join(" · ")}</p>
+                  <div role="alert">
+                    <p>Revisa el texto antes de guardar.</p>
+                    {issues.map((msg, i) => (
+                      <p className="invalid" key={i}>
+                        {msg}
+                      </p>
+                    ))}
+                  </div>
+                )}
+                {seen.some((i) => week[i].list.some((m) => m.source)) && (
+                  <p>
+                    Excel · Se usa el máximo de los rangos de series y descanso.
+                    El peso inicial, las unidades, los segundos y las
+                    repeticiones por lado quedan como referencia. El registro
+                    sigue en kg y repeticiones.
+                  </p>
                 )}
                 {problems > 0 ? (
                   <button className="wide accent" onClick={jump}>
@@ -1074,6 +1098,27 @@ function App({ apply }: { apply: () => void }) {
                               </p>
                             )}
                             <Editor m={m} refresh={refresh} />
+                            {m.source && (
+                              <details className="original">
+                                <summary>
+                                  Datos de Excel · {m.source.reps}
+                                </summary>
+                                <p>
+                                  {m.source.group} · {m.source.sets} series ·{" "}
+                                  {m.source.rest} de pausa
+                                </p>
+                                <p>
+                                  Peso inicial · {m.source.weight}{" "}
+                                  {m.source.unit}
+                                </p>
+                                {m.source.alternative && (
+                                  <p>Alternativa · {m.source.alternative}</p>
+                                )}
+                                {m.source.progression && (
+                                  <p>Progresión · {m.source.progression}</p>
+                                )}
+                              </details>
+                            )}
                             <div className="line">
                               <button
                                 disabled={!j}
@@ -1114,7 +1159,11 @@ function App({ apply }: { apply: () => void }) {
                     </section>
                   );
                 })}
-                <button className="primary" onClick={commit}>
+                <button
+                  className="primary"
+                  disabled={!seen.length || !!issues.length}
+                  onClick={commit}
+                >
                   Guardar rutina
                 </button>
               </>

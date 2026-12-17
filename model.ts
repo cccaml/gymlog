@@ -35,6 +35,17 @@ export const norm = (s: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/\s+/g, " ");
 export type Move = {
+  source?: Record<
+    | "group"
+    | "alternative"
+    | "sets"
+    | "reps"
+    | "rest"
+    | "weight"
+    | "unit"
+    | "progression",
+    string
+  >;
   name: string;
   g: string;
   n: number;
@@ -125,7 +136,197 @@ export function move(name = ""): Move {
     sec: 90,
   };
 }
+export const columns = [
+  "Día",
+  "Sesión",
+  "Grupo",
+  "Ejercicio principal",
+  "Alternativa",
+  "Series obj.",
+  "Reps obj.",
+  "Descanso",
+  "Peso ideal inicio",
+  "Unidad",
+  "Progresión sugerida",
+];
+function readCells(raw: string) {
+  const rows: string[][] = [];
+  let row: string[] = [],
+    cell = "",
+    quoted = false;
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i];
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (raw[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else quoted = false;
+    } else if (c === '"' && !cell) quoted = true;
+    else if (c === "\t" || c === "\n") {
+      row.push(cell.trim());
+      cell = "";
+      if (c === "\n") {
+        rows.push(row);
+        row = [];
+      }
+    } else cell += c;
+  }
+  rows.push([...row, cell.trim()]);
+  return { rows, quoted };
+}
+function range(value: string, limit: number, lower = 1) {
+  const m = value.match(/^(\d+)(?:\s*[-–—]\s*(\d+))?$/);
+  if (!m) return;
+  const low = +m[1],
+    high = +(m[2] ?? m[1]);
+  if (low >= lower && high >= low && high <= limit) return { low, high };
+}
+function sheet(raw: string, week: Day[]) {
+  const { rows, quoted } = readCells(raw);
+  const issues: string[] = [],
+    seen = new Set<number>();
+  const result = () => ({ week, issues, seen: [...seen] });
+  if (quoted) {
+    issues.push("Faltan comillas de cierre en la tabla.");
+    return result();
+  }
+  const first = rows.findIndex((row) => row.some(Boolean));
+  for (const [index, c] of rows.entries()) {
+    if (!c.some(Boolean)) continue;
+    const fail = (msg: string) =>
+      issues.push("Fila " + (index + 1) + " · " + msg);
+    if (c.length !== 11) {
+      fail("Se esperaban 11 columnas y llegaron " + c.length + ".");
+      continue;
+    }
+    if (index === first && norm(c[0]) === "dia") {
+      const key = (s: string) => norm(s).replace(/[. ]/g, "");
+      const bad = columns.findIndex((s, i) => key(c[i]) !== key(s));
+      if (bad >= 0) {
+        fail(
+          "En la columna " + (bad + 1) + " se esperaba «" + columns[bad] + "».",
+        );
+        return result();
+      }
+      continue;
+    }
+    const [
+      day,
+      title,
+      group,
+      name,
+      alternative,
+      sets,
+      reps,
+      rest,
+      weight,
+      unit,
+      progression,
+    ] = c;
+    const i = days.findIndex((d) => norm(d) === norm(day));
+    if (i < 0) {
+      fail("Escribe el día completo.");
+      continue;
+    }
+    const off = norm(title) === "descanso";
+    if (seen.has(i) && (norm(week[i].title) !== norm(title) || off)) {
+      fail("Hay sesiones incompatibles para " + days[i] + ".");
+      continue;
+    }
+    if (off && c.slice(2).some(Boolean)) {
+      fail("Un día de descanso debe quedar vacío.");
+      continue;
+    }
+    if (!seen.has(i)) {
+      week[i] = { title, rest: off, list: [] };
+      seen.add(i);
+    }
+    if (off) continue;
+    if (!name) {
+      fail("Falta el ejercicio principal.");
+      continue;
+    }
+    const n = range(sets, 50);
+    const suffix =
+      norm(reps).match(
+        /(?:s|seg(?:undos?)?\.?|reps?\.?|\/\s*lado|por lado)$/,
+      )?.[0] ?? "";
+    const target = range(
+      norm(reps)
+        .slice(0, norm(reps).length - suffix.length)
+        .trim(),
+      999,
+    );
+    const pause = range(
+      norm(rest).replace(/\s*(s|seg(?:undos?)?\.?)$/, ""),
+      3600,
+      0,
+    );
+    if (!n) {
+      fail("Revisa las series (1–50).");
+      continue;
+    }
+    if (!target) {
+      fail("Revisa las repeticiones o segundos (1–999).");
+      continue;
+    }
+    if (!pause) {
+      fail("Revisa el descanso en segundos (0–3600).");
+      continue;
+    }
+    const value = weight.replace(",", ".");
+    if (
+      value &&
+      !/^[-—–]$/.test(value) &&
+      (!/^\d{1,4}(\.\d{1,2})?$/.test(value) || Number(value) > 9999)
+    ) {
+      fail("Revisa el peso inicial.");
+      continue;
+    }
+    const g =
+      groups[
+        [
+          /^pecho/,
+          /^espalda/,
+          /^hombro/,
+          /^biceps/,
+          /^triceps/,
+          /^cuadriceps/,
+          /^(femoral|isquiotibial)/,
+          /^gluteo/,
+          /^pantorrilla/,
+          /^(core|abdomen|abdominal)/,
+        ].findIndex((re) => re.test(norm(group)))
+      ] ?? "";
+    week[i].list.push({
+      name,
+      g,
+      n: n.high,
+      min: target.low,
+      max: target.high,
+      sec: pause.high,
+      source: {
+        group,
+        alternative,
+        sets,
+        reps,
+        rest,
+        weight,
+        unit,
+        progression,
+      },
+    });
+  }
+  if (!seen.size && !issues.length)
+    issues.push("Incluye al menos una fila de datos.");
+  return result();
+}
 export function parse(raw: string, week: Day[]) {
+  raw = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  if (raw.split("\n").some((line) => line.split("\t").length >= 3))
+    return sheet(raw, week);
+
   let i = -1;
   const seen = new Set<number>(),
     issues: string[] = [];

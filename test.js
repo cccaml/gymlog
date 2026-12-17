@@ -4,7 +4,7 @@ const server = await preview({
 });
 import { chromium, webkit } from "playwright";
 import assert from "node:assert/strict";
-import { days, local, date, weekday } from "./model.ts";
+import { columns, days, local, date, weekday } from "./model.ts";
 const browser = await (process.env.WEBKIT ? webkit : chromium).launch({
   executablePath: process.env.CHROME || undefined,
   args: [],
@@ -36,7 +36,37 @@ try {
   await p.reload();
   await p.locator("html[data-theme=light]").waitFor();
   await click("Rutina");
-  const friday = p.locator(".pick").nth(4);
+  const example = [
+    days[(weekday(date()) + 1) % 7],
+    "Demo",
+    "Core",
+    "Ejemplo",
+    "Variante",
+    "2-3",
+    "10-15",
+    "45-60 s",
+    "2,5",
+    "kg",
+    "Nota de ejemplo",
+  ];
+  await click("Pegar rutina");
+  await p.locator("textarea").fill(example.slice(1).join("\t"));
+  await click("Interpretar texto");
+  assert.ok(await p.getByText("Guardar rutina", { exact: true }).isDisabled());
+  await click("← Corregir texto");
+  const table = columns.join("\t") + "\n" + example.join("\t");
+  await p.locator("textarea").fill(table);
+  await click("Interpretar texto");
+  await p.locator(".original summary").click();
+  await has("Alternativa · Variante");
+  await btn("Cerrar");
+  assert.equal(await p.locator(".pick").filter({ hasText: "Demo" }).count(), 0);
+  await click("Pegar rutina");
+  await p.locator("textarea").fill(table);
+  await click("Interpretar texto");
+  await click("Guardar rutina");
+  await p.locator(".pick").filter({ hasText: "Demo" }).waitFor();
+  const friday = p.locator(".pick").nth(weekday(date()));
   await friday.click();
   const rest = p.getByRole("checkbox");
   await rest.check();
@@ -152,6 +182,10 @@ try {
   });
   await has("Archivo inválido. No se modificó ningún dato.");
   const data = JSON.parse((await import("node:fs")).readFileSync(path));
+  assert.equal(
+    data.plans.at(-1).week[(weekday(date()) + 1) % 7].list[0].source.weight,
+    "2,5",
+  );
   data.body[date()] = 75;
   await upload.setInputFiles({
     name: "bien.json",
@@ -162,6 +196,11 @@ try {
   await click("Progreso");
   await click("Corporal");
   await has("75 kg");
+  await click("Rutina");
+  await p.locator(".pick").filter({ hasText: "Demo" }).click();
+  await p.locator(".original summary").click();
+  await has("Progresión · Nota de ejemplo");
+  await btn("Cerrar");
   console.log("Fase 3 OK");
   await click("Rutina");
   await click("Pegar rutina");

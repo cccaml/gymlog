@@ -181,6 +181,18 @@ const pos = z.number().nonnegative(),
   time = z.int().min(0),
   str = z.string();
 const base = z.object({
+  source: z
+    .object({
+      group: str,
+      alternative: str,
+      sets: str,
+      reps: str,
+      rest: str,
+      weight: str,
+      unit: str,
+      progression: str,
+    })
+    .optional(),
   name: str,
   g: str,
   n: pos,
