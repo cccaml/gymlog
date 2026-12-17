@@ -27,3 +27,11 @@ Base 46616cb9 verificada contra main, docs y GymLog-noche-2.zip. La alternativa 
 Pasaron npm run build, node import.test.js (privado), excel.test.js, measures.test.js, alternatives.test.js y test.js con Chromium y WebKit, modos claro y oscuro. Se probaron cancelación, cambio tras la primera serie, carga independiente, conservación de volumen, nota personalizada después de restaurar, memoria del grupo tras recargar y rutina original intacta. Falta prueba en iPhone físico.
 
 Siguiente mejora prevista: uso con una mano, reanudar la sesión en el último ejercicio seleccionado y restaurar respaldos previos.
+
+## 4. Recuperación de sesión y controles con una mano · 17 de diciembre de 2026
+
+Base afe85242 verificada con main, docs y el ZIP de la fase 3. Se guarda el índice al seleccionar ejercicio y al registrar series en Dexie. La barra inferior permite abrir la lista y registrar, avanzar o finalizar. Un punto en Hoy indica una sesión abierta.
+
+Pasaron npm run build, node import.test.js (privado), excel.test.js, measures.test.js, alternatives.test.js y Playwright en Chromium y WebKit a 402 × 874, claro y oscuro. Se verificaron los controles táctiles, la recarga sin conexión fuera de orden y la restauración de respaldos actual y v1. La prueba v1 reveló que al completar la última serie se perdía la selección tras recargar. Se corrigió y se repitieron las pruebas. Falta probar en un iPhone físico.
+
+Siguiente paso previsto para la fase 5 — comprobar la actualización desde una versión anterior, documentar los pasos y consolidar el ZIP con el resultado de Pages.

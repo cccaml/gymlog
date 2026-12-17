@@ -1,5 +1,6 @@
 import {
   units,
+  resumeIndex,
   alternative,
   progression,
   remember,
@@ -17,6 +18,7 @@ import { createRoot } from "react-dom/client";
 import Dexie from "dexie";
 import {
   Settings,
+  ListChecks,
   Moon,
   Sun,
   MonitorSmartphone,
@@ -389,14 +391,7 @@ function App({ apply }: { apply: () => void }) {
     [modal, M] = useState(""),
     [week, W] = useState<Day[]>([]),
     [ix, I] = useState(0),
-    [idx, A] = useState(() =>
-      Math.max(
-        0,
-        d.sessions
-          .find((a) => !a.end)
-          ?.items.findIndex((y) => !y.skip && y.rows.some((r) => !r.at)) ?? 0,
-      ),
-    ),
+    [idx, A] = useState(() => resumeIndex(d.sessions.findLast((a) => !a.end))),
     [raw, R] = useState(""),
     [edit, E] = useState(move()),
     [note, N] = useState(""),
@@ -416,7 +411,10 @@ function App({ apply }: { apply: () => void }) {
     const t = setInterval(refresh, 15000);
     return () => clearInterval(t);
   }, []);
-  function select(i: number) {
+  function select(i: number, session: Session | undefined = s) {
+    if (session && !session.end) {
+      save(session, undefined, i);
+    }
     A(i);
     F(null);
     M("");
@@ -427,7 +425,8 @@ function App({ apply }: { apply: () => void }) {
     M("");
     window.scrollTo(0, 0);
   }
-  async function save(log?: Session, replace?: Data) {
+  async function save(log?: Session, replace?: Data, position = idx) {
+    if (log && !log.end) log.cursor = position;
     if (blocked) return;
     B(true);
     const { sessions, ...data } = replace ?? d;
@@ -496,8 +495,7 @@ function App({ apply }: { apply: () => void }) {
       items: a.list.map((m) => item(d, m)),
     };
     d.sessions.push(log);
-    save(log);
-    select(from);
+    select(from, log);
     navigator.storage?.persist?.().catch(() => {});
   }
   const add = (change = false) => {
@@ -642,7 +640,7 @@ function App({ apply }: { apply: () => void }) {
     </>
   );
   return (
-    <main>
+    <main aria-busy={busy}>
       <datalist id="catalog">
         {[
           ...new Set([
@@ -974,22 +972,41 @@ function App({ apply }: { apply: () => void }) {
                 </>
               )}
               <Timer refresh={() => save(s)} />
-              {x && next && !x.skip ? (
-                <button
-                  className="primary sticky"
-                  disabled={busy}
-                  onClick={mark}
-                >
-                  Registrar{" "}
-                  {next.warm
-                    ? "calentamiento"
-                    : "serie " + (effective(x).length + 1)}
-                </button>
-              ) : pending >= 0 ? (
-                <button className="primary" onClick={() => select(pending)}>
-                  Siguiente · {s.items[pending].name}
-                </button>
-              ) : null}
+              {x && (
+                <div className="session-dock">
+                  <button
+                    className="dock-menu"
+                    aria-label="Ver ejercicios"
+                    onClick={() => M("Ejercicios")}
+                  >
+                    <ListChecks size={24} />
+                  </button>
+                  {x && next && !x.skip ? (
+                    <button className="primary" disabled={busy} onClick={mark}>
+                      Registrar{" "}
+                      {next.warm
+                        ? "calentamiento"
+                        : "serie " + (effective(x).length + 1)}
+                    </button>
+                  ) : pending >= 0 ? (
+                    <button
+                      className="primary"
+                      disabled={busy}
+                      onClick={() => select(pending)}
+                    >
+                      <span>Siguiente · {s.items[pending].name}</span>
+                    </button>
+                  ) : (
+                    <button
+                      className="primary"
+                      disabled={busy}
+                      onClick={finish}
+                    >
+                      Finalizar entrenamiento
+                    </button>
+                  )}
+                </div>
+              )}
               {x &&
                 next &&
                 !x.skip &&
@@ -1002,7 +1019,6 @@ function App({ apply }: { apply: () => void }) {
                     onClick={() => {
                       s.items.splice(idx, 1);
                       s.items.push(x);
-                      save(s);
                       select(
                         s.items.findIndex(
                           (y) => !y.skip && y.rows.some((r) => !r.at),
@@ -1021,9 +1037,11 @@ function App({ apply }: { apply: () => void }) {
                   Cambiar, saltar u ordenar
                 </button>
               )}
-              <button className="wide" onClick={finish}>
-                Finalizar entrenamiento
-              </button>
+              {(!x || pending >= 0) && (
+                <button className="wide" disabled={busy} onClick={finish}>
+                  Finalizar entrenamiento
+                </button>
+              )}
             </>
           )}
         </>
@@ -1055,6 +1073,7 @@ function App({ apply }: { apply: () => void }) {
         {[House, Dumbbell, CalendarDays, TrendingUp].map((Icon, i) => (
           <button
             key={i}
+            data-session={i === 0 && s && tab !== 0 ? "active" : undefined}
             aria-current={tab === i ? "page" : undefined}
             className={tab === i ? "on" : ""}
             onClick={() => go(i)}
@@ -1350,7 +1369,6 @@ function App({ apply }: { apply: () => void }) {
                       className="wide"
                       onClick={() => {
                         x.skip = !x.skip;
-                        save(s);
                         select(
                           x.skip
                             ? s.items.findIndex(
@@ -1386,7 +1404,6 @@ function App({ apply }: { apply: () => void }) {
                       disabled={!idx}
                       onClick={() => {
                         s.items.splice(idx - 1, 0, ...s.items.splice(idx, 1));
-                        save(s);
                         select(idx - 1);
                       }}
                     >
@@ -1435,7 +1452,6 @@ function App({ apply }: { apply: () => void }) {
                       }
                       remember(d, edit);
                       s.items.splice(i, 0, item(d, edit));
-                      save(s);
                       select(i);
                     }}
                   >

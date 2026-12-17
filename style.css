@@ -203,21 +203,57 @@ nav button {
 .accent {
   color: var(--ink-accent);
 }
-main:has(.sticky) {
+main:has(.session-dock) {
   padding-bottom: calc(172px + env(safe-area-inset-bottom));
 }
-.sticky {
+.session-dock {
   position: fixed;
-  bottom: calc(80px + env(safe-area-inset-bottom));
+  bottom: calc(70px + env(safe-area-inset-bottom));
   left: 0;
   right: 0;
-  width: min(466px, 100% - 34px);
+  max-width: 500px;
   margin: auto;
   z-index: 2;
-  box-shadow:
-    0 0 0 9px var(--bg),
-    0 0 0 30px var(--bg);
-  clip-path: inset(-9px -20px -10px);
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 10px 17px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+.session-dock button {
+  height: 54px;
+  margin: 0;
+}
+.session-dock .primary {
+  font-size: 16px;
+}
+.session-dock .primary span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dock-menu {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink-accent);
+}
+nav [data-session="active"] {
+  position: relative;
+}
+nav [data-session="active"]::after {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  top: 5px;
+  left: calc(50% + 13px);
+}
+main:has(.session-dock) .grid {
+  scroll-margin-block: 90px 170px;
 }
 .overlay {
   position: fixed;
@@ -556,22 +592,14 @@ main .row small {
     padding-inline: 10px;
   }
 }
-.sticky:disabled,
-.sticky:active,
+.session-dock .primary:disabled,
+.session-dock .primary:active,
 article .primary:active {
   opacity: 1;
   background: #df8653;
 }
-main:has(.sticky) .wide {
+main:has(.session-dock) .wide {
   scroll-margin-bottom: calc(160px + env(safe-area-inset-bottom));
-}
-main:has(.sticky) .rest + .sticky + button {
-  margin-top: max(
-    18px,
-    calc(
-      100dvh - 670px - env(safe-area-inset-top) - env(safe-area-inset-bottom)
-    )
-  );
 }
 .pick small {
   white-space: nowrap;

@@ -121,7 +121,7 @@ try {
   await btn("Restar 1 rep");
   await click("Registrar serie 1");
   await has("Registrar serie 2");
-  await p.locator(".sticky:enabled").waitFor();
+  await p.locator(".session-dock .primary:enabled").waitFor();
   await p.evaluate(() => document.fonts.ready.then(() => true));
   await p.screenshot({ path: "../GymLog-UX.png" });
   await btn("Ajustes");
@@ -375,6 +375,115 @@ try {
   await has("Cambiar a Ejercicio auxiliar");
   console.log(
     "Alternativa parcial, cancelación, progresión y grupo guardado OK",
+  );
+  const saved = () => p.locator('main[aria-busy="false"]').waitFor();
+  const current = async (title) => {
+    await p.locator(".work h2").getByText(title, { exact: true }).waitFor();
+    await saved();
+  };
+  for (const theme of ["Claro", "Oscuro"]) {
+    await btn("Ajustes");
+    await click(theme);
+    await btn("Cerrar");
+    await saved();
+    assert.ok(
+      await p.evaluate(() => {
+        const menu = document
+          .querySelector(".dock-menu")
+          .getBoundingClientRect();
+        const action = document
+          .querySelector(".session-dock .primary")
+          .getBoundingClientRect();
+        const top = document.querySelector("nav").getBoundingClientRect().top;
+        return (
+          menu.height >= 44 &&
+          menu.width >= 44 &&
+          menu.right < action.left &&
+          action.bottom <= top &&
+          action.right <= innerWidth &&
+          document.body.scrollWidth <= innerWidth
+        );
+      }),
+    );
+  }
+  await btn("Ver ejercicios");
+  await p.locator("article button").filter({ hasText: "Prueba lado" }).click();
+  await current("Prueba lado");
+  await ctx.setOffline(true);
+  await p.reload();
+  await current("Prueba lado");
+  await ctx.setOffline(false);
+  await click("Rutina");
+  await p.locator("nav [data-session=active]").waitFor();
+  await click("Hoy");
+  await current("Prueba lado");
+  await btn("Ajustes");
+  const exporting = p.waitForEvent("download");
+  await click("Exportar JSON");
+  const raw = JSON.parse(
+    (await import("node:fs")).readFileSync(await (await exporting).path()),
+  );
+  const open = raw.sessions.at(-1);
+  assert.equal(open.cursor, 2);
+  const restore = async (data) => {
+    await p
+      .locator("input[type=file]")
+      .setInputFiles({
+        name: "restore.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(data)),
+      });
+    await Promise.all([
+      p.waitForEvent("load"),
+      click("Restaurar y reemplazar"),
+    ]);
+  };
+  await restore(raw);
+  await current("Prueba lado");
+  await btn("Ajustes");
+  const legacy = {
+    v: 1,
+    backup: 0,
+    notes: {},
+    timer: 0,
+    body: {},
+    plans: [],
+    sessions: [
+      {
+        title: "Prueba",
+        day: date(),
+        start: Date.now(),
+        end: 0,
+        items: ["Uno", "Dos", "Tres"].map((name, i) => ({
+          name,
+          g: "Pecho",
+          n: 1,
+          min: 8,
+          max: 10,
+          sec: 30,
+          skip: i === 1,
+          rows: [
+            { kg: 5, r: 9, rir: "", warm: false, at: i === 0 ? Date.now() : 0 },
+          ],
+        })),
+      },
+    ],
+  };
+  await restore(legacy);
+  await current("Tres");
+  await has("Registrar serie 1");
+  await click("Registrar serie 1");
+  await has("✓ Ejercicio completado");
+  await p
+    .locator(".session-dock")
+    .getByText("Finalizar entrenamiento")
+    .waitFor();
+  await p.locator("main[aria-busy=false]").waitFor();
+  await p.reload();
+  await current("Tres");
+  await has("✓ Ejercicio completado");
+  console.log(
+    "Acceso táctil, reanudación offline y restauración actual y v1 OK",
   );
 } finally {
   await browser.close();

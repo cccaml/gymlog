@@ -230,6 +230,7 @@ const day = z
   .object({ title: str, rest: z.boolean(), list: z.array(base.refine(valid)) })
   .refine((a) => !a.rest || !a.list.length);
 const session = z.object({
+  cursor: z.int().nonnegative().optional(),
   title: str,
   day: z.iso.date(),
   start: time.positive(),

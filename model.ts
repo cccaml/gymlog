@@ -68,6 +68,7 @@ export type Row = {
 };
 export type Item = Move & { rows: Row[]; skip: boolean };
 export type Session = {
+  cursor?: number;
   day: string;
   title: string;
   start: number;
@@ -522,4 +523,21 @@ export function replacement(d: Data, x: Item): Move {
           ...(x.measure === "time" ? {} : { min: x.min, max: x.max }),
         }),
   };
+}
+
+// Backups created before exercise selection was persisted have no cursor.
+export function resumeIndex(session?: Session) {
+  if (!session) return 0;
+  const index = session.cursor;
+  if (
+    index !== undefined &&
+    Number.isInteger(index) &&
+    index >= 0 &&
+    index < session.items.length
+  )
+    return index;
+  return Math.max(
+    0,
+    session.items.findIndex((x) => !x.skip && x.rows.some((r) => !r.at)),
+  );
 }

@@ -82,3 +82,9 @@ En Rutina abre un día y toca Alternativa y progresión en el ejercicio. Se pued
 Si la máquina está ocupada, toca Cambiar a… y revisa la alternativa antes de confirmar. Solo se pasan las series efectivas pendientes. El historial de carga de la alternativa tiene prioridad. Si no hay historial ni configuración de la alternativa, el peso inicial es cero. Verifica especialmente la medida y la carga al cambiar de equipo. La rutina habitual no se modifica.
 
 Los grupos guardados se recuerdan en el dispositivo y viajan en el respaldo JSON. Un grupo válido escrito en Excel tiene prioridad. Si falta, se usa la clasificación recordada antes de recurrir a la detección automática del texto simple.
+
+## Retomar un entrenamiento
+
+En Hoy, toca el botón de lista junto a Registrar serie para cambiar de ejercicio. Puedes volver a Hoy desde otra pestaña siguiendo el punto de la barra inferior. GymLog recuerda la selección en el teléfono aunque todavía no hayas marcado una serie en ese ejercicio. Las series cuentan al registrarlas. Si cierras con cambios sin confirmar, vuelve a revisarlos.
+
+Al restaurar un respaldo anterior sin posición guardada, GymLog abre el primer ejercicio pendiente que no hayas saltado. Si ya completaste todos, abre el primero para revisar la sesión.
