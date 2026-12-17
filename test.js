@@ -1,0 +1,117 @@
+import { preview } from "vite";
+const server = await preview({
+  preview: { host: "127.0.0.1", port: 4174, strictPort: true },
+});
+import { chromium, webkit } from "playwright";
+import assert from "node:assert/strict";
+import { days, local, date, weekday } from "./model.ts";
+const browser = await (process.env.WEBKIT ? webkit : chromium).launch({
+  executablePath: process.env.CHROME || undefined,
+  args: [],
+});
+const ctx = await browser.newContext({
+  viewport: { width: 402, height: 874 },
+  isMobile: true,
+  hasTouch: true,
+});
+let p = await ctx.newPage();
+p.setDefaultTimeout(3500);
+p.on("pageerror", console.error);
+const url = "http://127.0.0.1:4174/",
+  click = (t) => p.getByText(t, { exact: true }).first().click(),
+  has = (t) => p.getByText(t, { exact: true }).first().waitFor(),
+  btn = (t) => p.getByRole("button", { name: t, exact: true }).first().click();
+try {
+  await p.goto(url);
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await click("Rutina");
+  await click("Pegar rutina");
+  const name = days[weekday(date())];
+  const paste = async (s) => {
+    await p.locator("textarea").fill(name + " - Empuje\n" + s);
+    await click("Interpretar texto");
+  };
+  await paste("Press banca 3x8-10\nFondos 2x10");
+  await click("Guardar rutina");
+  await has(name + " · Fondos · Elige el grupo muscular.");
+  await p.getByLabel("Grupo").last().selectOption("Pecho");
+  await btn("Cerrar");
+  assert.equal(await p.getByText("Empuje").count(), 0);
+  await click("Pegar rutina");
+  await paste("Press banca 3x8-10");
+  await click("Guardar rutina");
+  await click("Hoy");
+  await click("Empezar entrenamiento");
+  await p.getByLabel("Peso", { exact: true }).fill("60");
+  await click("Registrar serie 1");
+  await has("Registrar serie 2");
+  await p.screenshot({ path: "../fase1.png" });
+  await ctx.setOffline(true);
+  await p.close();
+  p = await ctx.newPage();
+  p.setDefaultTimeout(3500);
+  p.on("pageerror", console.error);
+  p.on("requestfailed", (r) => console.log(r.url(), r.failure()));
+  p.on("console", (m) => console.log(m.text()));
+  await p.goto(url);
+  await has("Registrar serie 2");
+  await has("60");
+  await has("Saltar");
+  p.on("dialog", (a) => a.accept());
+  await click("Finalizar entrenamiento");
+  await click("Empezar entrenamiento");
+  assert.equal(await p.getByLabel("Peso", { exact: true }).inputValue(), "60");
+  await click("Finalizar entrenamiento");
+  await click("Rutina");
+  await click("Pegar rutina");
+  await paste("Remo con barra 3x10");
+  await click("Guardar rutina");
+  await ctx.setOffline(false);
+  console.log("Fase 1 OK");
+  await click("Calendario");
+  await p
+    .locator(".row")
+    .filter({ hasText: "Press de banca" })
+    .first()
+    .waitFor();
+  await has("1 serie · 100 %");
+  await has("60 kg × 8");
+  await click("‹");
+  await has("0 series efectivas · sin calentamientos");
+  await click("›");
+  await has("1 serie · 100 %");
+  console.log("Fase 2 OK");
+  await click("Progreso");
+  await has("Mayor carga · 60 kg × 8");
+  await has("Volumen por sesión · 480 kg");
+  await click("Corporal");
+  await p.getByPlaceholder("Peso en kg").fill("72,5");
+  await click("Guardar hoy");
+  await has("72,5 kg");
+  await btn("Ajustes");
+  const dl = p.waitForEvent("download");
+  await click("Exportar JSON");
+  const path = await (await dl).path();
+  const upload = p.locator("input[type=file]");
+  await upload.setInputFiles({
+    name: "mal.json",
+    mimeType: "application/json",
+    buffer: Buffer.from('{"v":1}'),
+  });
+  await has("Archivo inválido. No se modificó ningún dato.");
+  const data = JSON.parse((await import("node:fs")).readFileSync(path));
+  data.body[date()] = 75;
+  await upload.setInputFiles({
+    name: "bien.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(data)),
+  });
+  await Promise.all([p.waitForEvent("load"), click("Restaurar y reemplazar")]);
+  await click("Progreso");
+  await click("Corporal");
+  await has("75 kg");
+  console.log("Fase 3 OK");
+} finally {
+  await browser.close();
+  server.httpServer.close();
+}

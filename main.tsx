@@ -1,0 +1,1005 @@
+import React, { useState, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import Dexie from "dexie";
+import {
+  Settings,
+  House,
+  Dumbbell,
+  CalendarDays,
+  TrendingUp,
+  History,
+  Check,
+  ChevronRight,
+  Ellipsis,
+  X,
+  Plus,
+  NotebookPen,
+} from "lucide-react";
+import {
+  blank,
+  days,
+  groups,
+  plan,
+  initial,
+  date,
+  local,
+  weekday,
+  norm,
+  move,
+  parse,
+  item,
+  valid,
+  count,
+  history,
+  catalog,
+  effective,
+  type Move,
+  type Day,
+  type Data,
+  type Row,
+  type Item,
+  type Session,
+} from "./model";
+import "./style.css";
+import { Calendar, Progress, Backup } from "./reports";
+const db = new Dexie("gymlog:" + location.pathname.replace(/index.html$/, ""));
+db.version(1).stores({ state: "", logs: "start" });
+let d: Data,
+  rev = 0,
+  blocked = false,
+  lastMark = 0;
+const root = createRoot(document.querySelector("#root")!);
+async function boot() {
+  const state = await db.table("state").get("main");
+  rev = state?.rev ?? 0;
+  d = {
+    ...(state?.data ?? initial),
+    sessions: await db.table("logs").toArray(),
+  };
+  root.render(<App />);
+}
+boot().catch(() =>
+  alert("No se pudo abrir IndexedDB. Revisa el almacenamiento y recarga."),
+);
+if (import.meta.env.PROD && navigator.serviceWorker)
+  navigator.serviceWorker.register("./sw.js");
+function Num({
+  value,
+  set,
+  label,
+  decimal = false,
+}: {
+  value: number;
+  set: (n: number) => void;
+  label: string;
+  decimal?: boolean;
+}) {
+  const [v, V] = useState(String(value));
+  useEffect(() => {
+    if (Number.isFinite(value) && +v !== value) V(String(value));
+  }, [value]);
+  return (
+    <input
+      aria-label={label}
+      inputMode={decimal ? "decimal" : "numeric"}
+      value={v}
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => {
+        const a = e.target.value.replace(",", ".");
+        if ((decimal ? /^\d{0,4}(\.\d{0,2})?$/ : /^\d{0,4}$/).test(a)) {
+          V(a);
+          set(+a);
+        }
+      }}
+      onBlur={() => {
+        if (!v) {
+          set(0);
+          V("0");
+        } else V(String(+v));
+      }}
+    />
+  );
+}
+function message(m: Move) {
+  if (!m.name.trim()) return "Escribe el nombre del ejercicio.";
+  if (!groups.includes(m.g)) return "Elige el grupo muscular.";
+  if (!Number.isInteger(m.n) || m.n < 1 || m.n > 50)
+    return "Usa entre 1 y 50 series.";
+  if (!Number.isInteger(m.sec) || m.sec < 0 || m.sec > 3600)
+    return "La pausa debe estar entre 0 y 3600 segundos.";
+  return "Revisa las repeticiones. Usa 1 a 999 y un máximo igual o mayor al mínimo.";
+}
+function Editor({ m, refresh }: { m: Move; refresh: () => void }) {
+  return (
+    <>
+      <input
+        aria-label="Ejercicio"
+        placeholder="Nombre del ejercicio"
+        list="catalog"
+        value={m.name}
+        onChange={(e) => {
+          const t = move(e.target.value);
+          m.name = e.target.value;
+          m.g = t.g;
+          refresh();
+        }}
+        onBlur={() => {
+          m.name = move(m.name.trim()).name;
+          refresh();
+        }}
+      />
+      <select
+        aria-label="Grupo"
+        value={m.g}
+        onChange={(e) => {
+          m.g = e.target.value;
+          refresh();
+        }}
+      >
+        <option value="">Elige el grupo principal</option>
+        {groups.map((g) => (
+          <option key={g}>{g}</option>
+        ))}
+      </select>
+      <div className="line">
+        {(["n", "min", "max", "sec"] as const).map((k, i) => (
+          <label key={k}>
+            {["Series", "Mín.", "Máx.", "Pausa s"][i]}
+            <Num
+              label={k}
+              value={m[k]}
+              set={(n) => {
+                m[k] = n;
+                refresh();
+              }}
+            />
+          </label>
+        ))}
+      </div>
+    </>
+  );
+}
+function Timer({ refresh }: { refresh: () => void }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick(Date.now()), 500);
+    return () => clearInterval(t);
+  }, []);
+  const seconds =
+    d.timer < 0
+      ? -d.timer
+      : Math.max(0, Math.ceil((d.timer - Date.now()) / 1000));
+  if (!d.timer) return null;
+  const change = (n: number) => {
+    d.timer = n;
+    refresh();
+  };
+  return (
+    <section>
+      <div className="between">
+        <span>Descanso</span>
+        <button onClick={() => change(0)}>Saltar</button>
+      </div>
+      <div className="between">
+        <strong>
+          <i
+            style={{
+              background:
+                "conic-gradient(var(--accent) " +
+                Math.min(1, seconds / (d.duration || 90)) +
+                "turn,#354151 0)",
+            }}
+          />
+          {[Math.floor(seconds / 60), seconds % 60]
+            .map((x) => String(x).padStart(2, "0"))
+            .join(":")}
+        </strong>
+        <button
+          onClick={() =>
+            change(d.timer < 0 ? Date.now() + seconds * 1000 : -seconds)
+          }
+        >
+          {seconds ? (d.timer < 0 ? "Seguir" : "Pausar") : "Listo"}
+        </button>
+      </div>
+      <div className="line">
+        {[-15, 15].map((n) => (
+          <button
+            key={n}
+            onClick={() =>
+              change(
+                d.timer < 0
+                  ? -Math.max(0, seconds + n)
+                  : Date.now() + Math.max(0, seconds + n) * 1000,
+              )
+            }
+          >
+            {n > 0 ? "+" : ""}
+            {n} s
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+function App() {
+  const [, render] = useState(0),
+    refresh = () => render((v) => v + 1);
+  const [tab, T] = useState(0),
+    [modal, M] = useState(""),
+    [week, W] = useState<Day[]>([]),
+    [ix, I] = useState(0),
+    [idx, A] = useState(() =>
+      Math.max(
+        0,
+        d.sessions
+          .find((a) => !a.end)
+          ?.items.findIndex((y) => !y.skip && y.rows.some((r) => !r.at)) ?? 0,
+      ),
+    ),
+    [raw, R] = useState(""),
+    [edit, E] = useState(move()),
+    [note, N] = useState(""),
+    [draft, F] = useState<Row | null>(null),
+    [busy, B] = useState(false),
+    [issues, U] = useState<string[]>([]),
+    [seen, S] = useState<number[]>([]);
+  const today = date(),
+    wd = weekday(today),
+    schedule = plan(d, today),
+    day = schedule[wd],
+    s = d.sessions.findLast((q) => !q.end),
+    x = s?.items[idx],
+    next = x?.rows.find((r) => !r.at),
+    current = draft ?? next;
+  useEffect(() => {
+    const t = setInterval(refresh, 15000);
+    return () => clearInterval(t);
+  }, []);
+  function select(i: number) {
+    A(i);
+    F(null);
+    M("");
+    window.scrollTo(0, 0);
+  }
+  function go(i: number) {
+    T(i);
+    M("");
+    window.scrollTo(0, 0);
+  }
+  async function save(log?: Session, replace?: Data) {
+    if (blocked) return;
+    B(true);
+    const { sessions, ...data } = replace ?? d;
+    const meta = structuredClone(data),
+      record = log && structuredClone(log);
+    try {
+      await db.transaction(
+        "rw",
+        db.table("state"),
+        db.table("logs"),
+        async () => {
+          const table = db.table("state");
+          if (((await table.get("main"))?.rev ?? 0) !== rev) throw Error();
+          if (replace) {
+            await db.table("logs").clear();
+            await db.table("logs").bulkPut(sessions);
+          } else if (record) await db.table("logs").put(record);
+          await table.put({ rev: rev + 1, data: meta }, "main");
+        },
+      );
+      rev++;
+      if (replace) {
+        d = replace;
+        location.reload();
+      }
+    } catch {
+      blocked = true;
+      alert(
+        "No se pudo guardar. Puede haber otra pestaña abierta o faltar espacio. Se recargarán los últimos datos guardados.",
+      );
+      location.reload();
+    } finally {
+      B(false);
+    }
+  }
+  const open = (i: number) => {
+    W(structuredClone(schedule));
+    I(i);
+    S([i]);
+    U([]);
+    M("Editar día");
+  };
+  function jump() {
+    const el = document.querySelector<HTMLElement>("article .invalid");
+    if (!el) return;
+    const box = el.closest("details");
+    if (box) box.open = true;
+    el.scrollIntoView({ block: "center" });
+  }
+  function commit() {
+    if (document.querySelector("article .invalid")) return jump();
+    if (!seen.length || issues.length)
+      return alert("Revisa las líneas indicadas antes de guardar.");
+    d.plans = d.plans.filter((p) => p.from !== today);
+    d.plans.push({ from: today, week });
+    save();
+    M("");
+  }
+  function start(a: Day, title: string) {
+    const log = {
+      title: a.title || title,
+      day: today,
+      start: Date.now(),
+      end: 0,
+      items: a.list.map((m) => item(d, m)),
+    };
+    d.sessions.push(log);
+    save(log);
+    select(0);
+    navigator.storage?.persist?.().catch(() => {});
+  }
+  const add = (change = false) => {
+    E(move());
+    M(change ? "Cambiar ejercicio" : "Agregar ejercicio");
+  };
+  function mark() {
+    if (!s || !x || !current || busy) return;
+    const { kg, r } = current;
+    if (
+      !Number.isFinite(kg) ||
+      kg < 0 ||
+      kg > 9999 ||
+      !Number.isInteger(r) ||
+      r < 1 ||
+      r > 999
+    )
+      return alert("Revisa el peso y las repeticiones.");
+    if (!draft && Date.now() - lastMark < 600) return;
+    lastMark = Date.now();
+    if (draft) {
+      Object.assign(
+        x.rows.find((a) => a.at === draft.at)!,
+        draft,
+      );
+      F(null);
+      M("");
+    } else {
+      current.at = Date.now();
+      if (!current.warm && !previous.length)
+        for (const r of x.rows)
+          if (!r.at && !r.warm && !r.kg) r.kg = current.kg;
+      d.duration = x.sec;
+      d.timer = x.sec ? Date.now() + x.sec * 1000 : 0;
+    }
+    save(s);
+  }
+  const title = (a: Day) =>
+    a.rest ? "Descanso" : a.title || a.list[0]?.name || "Sin programar";
+  const pick = (a: Day, i: number) => (
+    <button
+      key={i}
+      className="pick"
+      onClick={() => (tab === 1 ? open(i) : start(a, days[i]))}
+    >
+      <small>{days[i].slice(0, 3).toUpperCase()}</small>
+      <div>
+        {title(a)}
+        {!!a.list.length && <sub>{a.list.length} ejercicios</sub>}
+      </div>
+      <ChevronRight size={18} />
+    </button>
+  );
+  const pending =
+    s?.items.findIndex((y) => !y.skip && y.rows.some((r) => !r.at)) ?? -1;
+  const previous = x ? history(d, x.name, s?.start).slice(-3).reverse() : [];
+  const noteKey = "_" + norm(x?.name ?? "");
+  const finish = () => {
+    if (!s || !confirm("¿Finalizar con " + count(s) + " series registradas?"))
+      return;
+    s.end = Date.now();
+    d.timer = 0;
+    save(s);
+    select(0);
+  };
+  const fields = (r: Row) => (
+    <>
+      <Num label="Peso" decimal value={r.kg} set={(v) => (r.kg = v)} />
+      <Num label="Repeticiones" value={r.r} set={(v) => (r.r = v)} />
+      <select
+        aria-label="RIR"
+        value={r.rir}
+        onChange={(e) => {
+          r.rir = e.target.value;
+          refresh();
+        }}
+      >
+        {["", "0", "1", "2", "3", "4+"].map((a) => (
+          <option key={a} value={a}>
+            {a || "–"}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+  return (
+    <main>
+      <datalist id="catalog">
+        {[
+          ...new Set([
+            ...catalog.map((m) => m.name),
+            ...schedule.flatMap((a) => a.list.map((m) => m.name)),
+            ...d.sessions.flatMap((a) => a.items.map((m) => m.name)),
+          ]),
+        ].map((a) => (
+          <option key={a}>{a}</option>
+        ))}
+      </datalist>
+      <header className="between">
+        <span>
+          {local(today)
+            .toLocaleDateString("es-CO", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+            })
+            .toUpperCase()}
+        </span>
+        <button aria-label="Ajustes" onClick={() => M("Ajustes")}>
+          <Settings />
+        </button>
+      </header>
+      {tab === 0 &&
+        !s &&
+        Date.now() -
+          (d.backup ||
+            Math.min(
+              d.sessions[0]?.start ?? Infinity,
+              d.plans[0] ? local(d.plans[0].from).getTime() : Infinity,
+              Object.keys(d.body).length
+                ? local(Object.keys(d.body).sort()[0]).getTime()
+                : Infinity,
+            )) >
+          14 * 86400000 && (
+          <button className="wide accent" onClick={() => M("Ajustes")}>
+            Han pasado 14 días · Exportar respaldo
+          </button>
+        )}
+      {tab === 0 && (
+        <>
+          <h1>{s?.title ?? title(day)}</h1>
+          {!s ? (
+            <>
+              {!!day.list.length && (
+                <>
+                  <p>
+                    {day.list.length} ejercicios ·{" "}
+                    {day.list.reduce((v, m) => v + m.n, 0)} series
+                  </p>
+                  <section>
+                    {day.list.map((m, i) => (
+                      <div key={i} className="between row">
+                        {m.name}
+                        <small>
+                          {m.n} × {m.min}–{m.max}
+                        </small>
+                      </div>
+                    ))}
+                  </section>
+                  <button
+                    className="primary"
+                    onClick={() => start(day, days[wd])}
+                  >
+                    Empezar entrenamiento
+                  </button>
+                </>
+              )}
+              {!day.list.length && (
+                <section>
+                  <Dumbbell size={32} />
+                  <h2>{day.rest ? "Día de descanso" : "Prepara tu semana"}</h2>
+                  <p>
+                    {day.rest
+                      ? "Puedes elegir otra rutina si hoy quieres entrenar."
+                      : "Pega tu rutina o elige los ejercicios para cada día."}
+                  </p>
+                  <button className="primary" onClick={() => go(1)}>
+                    Mi rutina
+                  </button>
+                </section>
+              )}
+              {schedule.some((a) => a.list.length > 0) && (
+                <button className="wide" onClick={() => M("Entrenar otro día")}>
+                  Entrenar otro día
+                </button>
+              )}
+              <button
+                className="wide"
+                onClick={() => start(blank(), "Entrenamiento libre")}
+              >
+                Entrenamiento libre
+              </button>
+              {d.sessions
+                .filter((a) => a.day === today)
+                .map((a) => (
+                  <section key={a.start}>
+                    <Check /> {a.title} · {count(a)} series guardadas
+                  </section>
+                ))}
+            </>
+          ) : (
+            <>
+              {s.day !== today && <p>Sesión abierta del {s.day}</p>}
+              {x && (
+                <>
+                  <button
+                    className="between wide"
+                    onClick={() => M("Ejercicios")}
+                  >
+                    Ejercicio {idx + 1} de {s.items.length} <Ellipsis />
+                  </button>
+                  <progress
+                    value={count(s)}
+                    max={s.items.flatMap((y) => y.rows).length || 1}
+                  />
+                  <section>
+                    <div className="between">
+                      <h2>{x.name}</h2>
+                      <button
+                        aria-label="Historial y notas"
+                        onClick={() => {
+                          N(d.notes[noteKey] ?? "");
+                          M("Historial y notas");
+                        }}
+                      >
+                        <History />
+                        <NotebookPen size={19} />
+                      </button>
+                    </div>
+                    <p>
+                      {x.g} · {x.n} × {x.min}–{x.max} · {x.sec} s
+                    </p>
+                    {previous[0] && (
+                      <sub>
+                        Anterior ·{" "}
+                        {previous[0].rows
+                          .map((r) => r.kg + "×" + r.r)
+                          .join(" / ")}
+                      </sub>
+                    )}
+                    {d.notes[noteKey] && <p>{d.notes[noteKey]}</p>}
+                    <div className="grid muted">
+                      <span>Serie</span>
+                      <span>kg</span>
+                      <span>Reps</span>
+                      <span>RIR</span>
+                      <Check size={17} />
+                    </div>
+                    {x.rows.map((r, i) => (
+                      <div
+                        className={"grid " + (r === next ? "active" : "")}
+                        key={i + ":" + r.at + ":" + idx}
+                      >
+                        <span>
+                          {r.warm
+                            ? "C"
+                            : x.rows.slice(0, i + 1).filter((z) => !z.warm)
+                                .length}
+                        </span>
+                        {r === next ? (
+                          fields(r)
+                        ) : (
+                          <>
+                            <span>{r.kg}</span>
+                            <span>{r.r}</span>
+                            <span>{r.rir || "–"}</span>
+                          </>
+                        )}
+                        <button
+                          aria-label={"Serie " + (i + 1)}
+                          disabled={(x.skip || r !== next) && !r.at}
+                          onClick={() => {
+                            if (r.at) {
+                              F({ ...r });
+                              M("Corregir serie");
+                            } else mark();
+                          }}
+                        >
+                          {r.at ? <Check color="#ff985c" /> : "○"}
+                        </button>
+                      </div>
+                    ))}
+                    <div className="line">
+                      {["Serie", "Calentar"].map((a, i) => (
+                        <button
+                          key={a}
+                          onClick={() => {
+                            const row = {
+                              kg: next?.kg ?? x.rows.at(-1)?.kg ?? 0,
+                              r: x.min,
+                              rir: "",
+                              warm: !!i,
+                              at: 0,
+                            };
+                            x.rows.splice(
+                              i && next ? x.rows.indexOf(next) : x.rows.length,
+                              0,
+                              row,
+                            );
+                            save(s);
+                          }}
+                        >
+                          <Plus size={16} />
+                          {a}
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                </>
+              )}
+              <Timer refresh={() => save(s)} />
+              {x && next && !x.skip ? (
+                <button
+                  className="primary sticky"
+                  disabled={busy}
+                  onClick={mark}
+                >
+                  Registrar{" "}
+                  {next.warm
+                    ? "calentamiento"
+                    : "serie " + (effective(x).length + 1)}
+                </button>
+              ) : pending >= 0 ? (
+                <button className="primary" onClick={() => select(pending)}>
+                  Siguiente · {s.items[pending].name}
+                </button>
+              ) : null}
+              <button className="wide" onClick={() => add()}>
+                + Agregar ejercicio
+              </button>
+              {x && (
+                <button className="wide" onClick={() => M("Ejercicios")}>
+                  Cambiar, saltar u ordenar
+                </button>
+              )}
+              <button className="wide" onClick={finish}>
+                Finalizar entrenamiento
+              </button>
+            </>
+          )}
+        </>
+      )}
+      {tab === 1 && (
+        <>
+          <h1>Mi rutina</h1>
+          <p>Semana habitual</p>
+          {schedule.map(pick)}
+          <button className="primary" onClick={() => M("Pegar rutina")}>
+            Pegar rutina
+          </button>
+        </>
+      )}
+      {tab === 2 && <Calendar d={d} />}
+      {tab === 3 && <Progress d={d} save={() => save()} />}
+      <nav>
+        {[House, Dumbbell, CalendarDays, TrendingUp].map((Icon, i) => (
+          <button
+            key={i}
+            className={tab === i ? "on" : ""}
+            onClick={() => go(i)}
+          >
+            <Icon size={21} />
+            {["Hoy", "Rutina", "Calendario", "Progreso"][i]}
+          </button>
+        ))}
+      </nav>
+      {modal && (
+        <div className="overlay">
+          <article>
+            <header className="between">
+              <h2>{modal}</h2>
+              <button
+                aria-label="Cerrar"
+                onClick={() => {
+                  M("");
+                  F(null);
+                }}
+              >
+                <X />
+              </button>
+            </header>
+            {modal === "Entrenar otro día" &&
+              schedule.map((a, i) => (a.list.length ? pick(a, i) : null))}
+            {modal === "Pegar rutina" && (
+              <>
+                <textarea
+                  rows={10}
+                  placeholder={
+                    "Lunes - Empuje\nPress banca 4x8\nFondos 3x10\nMartes - Descanso"
+                  }
+                  value={raw}
+                  onChange={(e) => R(e.target.value)}
+                />
+                <p>
+                  Solo se reemplazan los días incluidos. Usa un ejercicio por
+                  línea.
+                </p>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    const a = parse(raw, structuredClone(schedule));
+                    U(a.issues);
+                    S(a.seen);
+                    W(a.week);
+                    M("Revisar rutina");
+                  }}
+                >
+                  Interpretar texto
+                </button>
+              </>
+            )}
+            {["Editar día", "Revisar rutina"].includes(modal) && (
+              <>
+                {modal === "Revisar rutina" && (
+                  <button onClick={() => M("Pegar rutina")}>
+                    ← Corregir texto
+                  </button>
+                )}
+                {(!seen.length || issues.length > 0) && (
+                  <p>Revisa los días y el formato. {issues.join(" · ")}</p>
+                )}
+                <button className="wide accent" onClick={jump}>
+                  Por revisar ·{" "}
+                  {seen.reduce(
+                    (v, i) =>
+                      v +
+                      week[i].list.filter((m) => !valid(m)).length +
+                      Number(week[i].rest && week[i].list.length > 0),
+                    0,
+                  )}
+                </button>
+                {seen.map((i) => {
+                  const a = week[i];
+                  return (
+                    <section key={i}>
+                      <details open>
+                        <summary>
+                          {days[i]} ·{" "}
+                          {a.rest ? "Descanso" : a.list.length + " ejercicios"}{" "}
+                          {a.list.some((m) => !valid(m)) ? "⚠" : ""}
+                        </summary>
+                        {a.rest && !!a.list.length && (
+                          <p className="invalid">
+                            Desmarca descanso o quita los ejercicios.
+                          </p>
+                        )}
+                        <input
+                          placeholder="Nombre del día"
+                          value={a.title}
+                          onChange={(e) => {
+                            a.title = e.target.value;
+                            refresh();
+                          }}
+                        />
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={a.rest}
+                            onChange={() => {
+                              if (
+                                !a.rest &&
+                                a.list.length &&
+                                !confirm("¿Quitar los ejercicios de este día?")
+                              )
+                                return;
+                              a.rest = !a.rest;
+                              if (a.rest) a.list = [];
+                              else if (a.title === "Descanso") a.title = "";
+                              refresh();
+                            }}
+                          />{" "}
+                          Descanso
+                        </label>
+                        {a.list.map((m, j) => (
+                          <div
+                            className={valid(m) ? "block" : "block invalid"}
+                            key={j}
+                          >
+                            {!valid(m) && (
+                              <p>
+                                {days[i]} · {m.name || "Ejercicio " + (j + 1)} ·{" "}
+                                {message(m)}
+                              </p>
+                            )}
+                            <Editor m={m} refresh={refresh} />
+                            <div className="line">
+                              <button
+                                disabled={!j}
+                                onClick={() => {
+                                  a.list.splice(
+                                    j - 1,
+                                    0,
+                                    ...a.list.splice(j, 1),
+                                  );
+                                  refresh();
+                                }}
+                              >
+                                Subir
+                              </button>
+                              <button
+                                onClick={() => {
+                                  a.list.splice(j, 1);
+                                  refresh();
+                                }}
+                              >
+                                Quitar
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                        {!a.rest && (
+                          <button
+                            className="wide"
+                            onClick={() => {
+                              a.list.push(move());
+                              refresh();
+                            }}
+                          >
+                            + Ejercicio
+                          </button>
+                        )}
+                      </details>
+                    </section>
+                  );
+                })}
+                <button className="primary" onClick={commit}>
+                  Guardar rutina
+                </button>
+              </>
+            )}
+            {s && modal === "Ejercicios" && (
+              <>
+                {s.items.map((y, i) => (
+                  <button key={i} className="wide" onClick={() => select(i)}>
+                    {y.name} ·{" "}
+                    {y.skip
+                      ? "Saltado"
+                      : y.rows.filter((r) => r.at).length + "/" + y.rows.length}
+                  </button>
+                ))}
+                {x && (
+                  <>
+                    <h3>{x.name}</h3>
+                    <button
+                      className="wide"
+                      onClick={() => {
+                        x.skip = !x.skip;
+                        save(s);
+                        select(
+                          x.skip
+                            ? s.items.findIndex(
+                                (y) => !y.skip && y.rows.some((r) => !r.at),
+                              ) < 0
+                              ? idx
+                              : s.items.findIndex(
+                                  (y) => !y.skip && y.rows.some((r) => !r.at),
+                                )
+                            : idx,
+                        );
+                      }}
+                    >
+                      {x.skip ? "Retomar" : "Saltar"}
+                    </button>
+                    {next && (
+                      <button
+                        className="wide"
+                        onClick={() => {
+                          x.rows.splice(x.rows.indexOf(next), 1);
+                          save(s);
+                          M("");
+                        }}
+                      >
+                        Quitar serie pendiente
+                      </button>
+                    )}
+                    <button className="wide" onClick={() => add(true)}>
+                      Cambiar ejercicio
+                    </button>
+                    <button
+                      className="wide"
+                      disabled={!idx}
+                      onClick={() => {
+                        s.items.splice(idx - 1, 0, ...s.items.splice(idx, 1));
+                        save(s);
+                        select(idx - 1);
+                      }}
+                    >
+                      Subir posición
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+            {s &&
+              ["Agregar ejercicio", "Cambiar ejercicio"].includes(modal) && (
+                <>
+                  <Editor m={edit} refresh={refresh} />
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      if (!valid(edit))
+                        return alert(
+                          "Revisa el nombre, grupo, series, repeticiones y descanso.",
+                        );
+                      let i = s.items.length;
+                      if (modal === "Cambiar ejercicio" && x) {
+                        i = idx;
+                        if (x.rows.some((r) => r.at)) {
+                          x.skip = true;
+                          i++;
+                        } else s.items.splice(i, 1);
+                      }
+                      s.items.splice(i, 0, item(d, edit));
+                      save(s);
+                      select(i);
+                    }}
+                  >
+                    Confirmar
+                  </button>
+                </>
+              )}
+            {x && modal === "Historial y notas" && (
+              <>
+                <h3>{x.name}</h3>
+                {previous.map(({ s, rows }, i) => (
+                  <p key={i}>
+                    {s.day} · {rows.map((r) => r.kg + " × " + r.r).join(", ")}
+                  </p>
+                ))}
+                <textarea
+                  placeholder="Mi nota"
+                  value={note}
+                  onChange={(e) => N(e.target.value)}
+                />
+                <button
+                  className="primary"
+                  onClick={() => {
+                    d.notes[noteKey] = note;
+                    save();
+                    M("");
+                  }}
+                >
+                  Guardar nota
+                </button>
+              </>
+            )}
+            {draft && x && s && (
+              <>
+                <p>kg · Reps · RIR</p>
+                <div className="line">{fields(draft)}</div>
+                <button className="primary" onClick={mark}>
+                  Guardar cambios
+                </button>
+                <button
+                  onClick={() => {
+                    if (confirm("¿Quitar esta serie?")) {
+                      x.rows = x.rows.filter((r) => r.at !== draft.at);
+                      save(s);
+                      F(null);
+                      M("");
+                    }
+                  }}
+                >
+                  Eliminar serie
+                </button>
+              </>
+            )}
+            {modal === "Ajustes" && (
+              <Backup d={d} save={(a) => save(undefined, a)} />
+            )}
+          </article>
+        </div>
+      )}
+    </main>
+  );
+}

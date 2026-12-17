@@ -1,0 +1,209 @@
+export const groups = [
+  "Pecho",
+  "Espalda",
+  "Hombros",
+  "Bíceps",
+  "Tríceps",
+  "Cuádriceps",
+  "Femorales",
+  "Glúteos",
+  "Pantorrillas",
+  "Abdomen",
+];
+export const days = [
+  "Lunes",
+  "Martes",
+  "Miércoles",
+  "Jueves",
+  "Viernes",
+  "Sábado",
+  "Domingo",
+];
+export const date = (d = new Date()) =>
+  [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, "0"),
+    String(d.getDate()).padStart(2, "0"),
+  ].join("-");
+export const local = (s: string) => new Date(s + "T12:00:00");
+export const weekday = (s: string) => (local(s).getDay() + 6) % 7;
+export const norm = (s: string) =>
+  s
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ");
+export type Move = {
+  name: string;
+  g: string;
+  n: number;
+  min: number;
+  max: number;
+  sec: number;
+};
+export type Day = { title: string; rest: boolean; list: Move[] };
+export type Row = {
+  kg: number;
+  r: number;
+  rir: string;
+  warm: boolean;
+  at: number;
+};
+export type Item = Move & { rows: Row[]; skip: boolean };
+export type Session = {
+  day: string;
+  title: string;
+  start: number;
+  end: number;
+  items: Item[];
+};
+export type Data = {
+  v: 1;
+  plans: { from: string; week: Day[] }[];
+  sessions: Session[];
+  notes: Record<string, string>;
+  timer: number;
+  duration?: number;
+  body: Record<string, number>;
+  backup: number;
+};
+export const initial: Data = {
+  v: 1,
+  plans: [],
+  sessions: [],
+  notes: {},
+  timer: 0,
+  body: {},
+  backup: 0,
+};
+export const blank = (): Day => ({ title: "", rest: false, list: [] });
+export const plan = (d: Data, s: string) =>
+  d.plans.filter((p) => p.from <= s).at(-1)?.week ?? days.map(blank);
+export const catalog = [
+  "Press de banca|Press inclinado con mancuernas|Aperturas|Press en máquina|Flexiones",
+  "Dominadas|Remo con barra|Jalón al pecho|Remo en polea",
+  "Press militar|Elevaciones laterales|Pájaros",
+  "Curl de bíceps|Curl martillo|Curl con barra",
+  "Extensión de tríceps|Press francés",
+  "Sentadilla|Prensa|Extensión de cuádriceps|Zancadas",
+  "Peso muerto rumano|Curl femoral",
+  "Hip thrust|Puente de glúteos|Abducciones",
+  "Elevación de talones|Gemelos",
+  "Crunch|Elevación de piernas",
+].flatMap((s, i) => s.split("|").map((name) => ({ name, g: groups[i] })));
+export function move(name = ""): Move {
+  if (
+    [
+      "press banca",
+      "bench press",
+      "press plano con barra",
+      "press de banca plano",
+    ].includes(norm(name))
+  )
+    name = "Press de banca";
+  const match = catalog.find((x) => norm(x.name) === norm(name));
+  const index = [
+    /press inclinado|apertura|press de banca/,
+    /remo|jalon|dominada|face pull/,
+    /hombro|laterales|press militar/,
+    /biceps|martillo/,
+    /triceps/,
+    /sentadilla|prensa|cuadriceps/,
+    /femoral|rumano/,
+    /gluteo|hip thrust|abduccion de cadera|zancada reversa/,
+    /pantorrilla|gemelo|elevacion de talones/,
+    /abdom|crunch|pallof|elevacion de piernas/,
+  ].findIndex((re) => re.test(norm(name)));
+  return {
+    name: match?.name ?? name,
+    g: match?.g ?? groups[index] ?? "",
+    n: 3,
+    min: 8,
+    max: 12,
+    sec: 90,
+  };
+}
+export function parse(raw: string, week: Day[]) {
+  let i = -1;
+  const seen = new Set<number>(),
+    issues: string[] = [];
+  for (let line of raw.split("\n")) {
+    line = line.trim().replace(/^[-*•#\s]+/, "");
+    if (!line) continue;
+    const j = days.findIndex((x) =>
+      new RegExp("^" + norm(x) + "\\b").test(norm(line)),
+    );
+    if (j >= 0) {
+      i = j;
+      if (seen.has(i)) issues.push(line);
+      seen.add(i);
+      const title = line.slice(days[i].length).replace(/^[\s:–—·-]+/, "");
+      week[i] = {
+        title,
+        rest: /descanso|rest|libre/.test(norm(title)),
+        list: [],
+      };
+      continue;
+    }
+    if (i < 0) {
+      issues.push(line);
+      continue;
+    }
+    if (/^descanso$/i.test(line)) {
+      week[i].rest = true;
+      continue;
+    }
+    const m = line.match(
+      /^(.+?)\s*[:–-]?\s*(\d+)\s*[x×]\s*(\d+)(?:\s*[-–]\s*(\d+))?\s*(?:reps?)?$/i,
+    );
+    if (!m) {
+      issues.push(line);
+      continue;
+    }
+    week[i].list.push({
+      ...move(m[1].trim()),
+      n: +m[2],
+      min: +m[3],
+      max: +(m[4] || m[3]),
+    });
+  }
+  return { week, issues, seen: [...seen] };
+}
+export const effective = (x: Item) => x.rows.filter((r) => r.at && !r.warm);
+export const count = (s: Session) =>
+  s.items.flatMap((x) => x.rows).filter((r) => r.at).length;
+export function history(d: Data, name: string, before = Infinity) {
+  return d.sessions
+    .filter((s) => s.start < before)
+    .flatMap((s) =>
+      s.items
+        .filter((x) => norm(x.name) === norm(name) && effective(x).length)
+        .map((x) => ({ s, x, rows: effective(x) })),
+    );
+}
+export function item(d: Data, m: Move): Item {
+  const prev = history(d, m.name).at(-1)?.rows;
+  return {
+    ...m,
+    skip: false,
+    rows: Array.from({ length: m.n }, (_, i) => ({
+      kg: prev?.[i]?.kg ?? prev?.at(-1)?.kg ?? 0,
+      r: prev?.[i]?.r ?? m.min,
+      rir: "",
+      warm: false,
+      at: 0,
+    })),
+  };
+}
+export const valid = (m: Move) =>
+  !!m.name.trim() &&
+  groups.includes(m.g) &&
+  [m.min, m.max, m.n, m.sec].every(Number.isInteger) &&
+  m.min > 0 &&
+  m.max >= m.min &&
+  m.max <= 999 &&
+  m.n >= 1 &&
+  m.n <= 50 &&
+  m.sec >= 0 &&
+  m.sec <= 3600;

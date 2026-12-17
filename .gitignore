@@ -1,0 +1,4 @@
+node_modules/
+dist/
+GymLog-*.json
+.DS_Store
