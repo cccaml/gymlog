@@ -175,12 +175,9 @@ function Timer({ refresh }: { refresh: () => void }) {
     refresh();
   };
   return (
-    <section>
+    <section className="rest">
       <div className="between">
-        <span>Descanso</span>
-        <button onClick={() => change(0)}>Saltar</button>
-      </div>
-      <div className="between">
+        <small>Descanso</small>
         <strong>
           <i
             style={{
@@ -203,6 +200,7 @@ function Timer({ refresh }: { refresh: () => void }) {
         </button>
       </div>
       <div className="line">
+        <button onClick={() => change(0)}>Saltar</button>
         {[-15, 15].map((n) => (
           <button
             key={n}
@@ -392,6 +390,15 @@ function App() {
   );
   const pending =
     s?.items.findIndex((y) => !y.skip && y.rows.some((r) => !r.at)) ?? -1;
+  const problems = week.length
+    ? seen.reduce(
+        (v, i) =>
+          v +
+          week[i].list.filter((m) => !valid(m)).length +
+          Number(week[i].rest && week[i].list.length > 0),
+        0,
+      )
+    : 0;
   const previous = x ? history(d, x.name, s?.start).slice(-3).reverse() : [];
   const noteKey = "_" + norm(x?.name ?? "");
   const finish = () => {
@@ -533,7 +540,7 @@ function App() {
               {x && (
                 <>
                   <button
-                    className="between wide"
+                    className="between step"
                     onClick={() => M("Ejercicios")}
                   >
                     Ejercicio {idx + 1} de {s.items.length} <Ellipsis />
@@ -542,7 +549,7 @@ function App() {
                     value={count(s)}
                     max={s.items.flatMap((y) => y.rows).length || 1}
                   />
-                  <section>
+                  <section className="work">
                     <div className="between">
                       <h2>{x.name}</h2>
                       <button
@@ -552,8 +559,7 @@ function App() {
                           M("Historial y notas");
                         }}
                       >
-                        <History />
-                        <NotebookPen size={19} />
+                        <History size={21} />
                       </button>
                     </div>
                     <p>
@@ -748,21 +754,27 @@ function App() {
                 {(!seen.length || issues.length > 0) && (
                   <p>Revisa los días y el formato. {issues.join(" · ")}</p>
                 )}
-                <button className="wide accent" onClick={jump}>
-                  Por revisar ·{" "}
-                  {seen.reduce(
-                    (v, i) =>
-                      v +
-                      week[i].list.filter((m) => !valid(m)).length +
-                      Number(week[i].rest && week[i].list.length > 0),
-                    0,
-                  )}
-                </button>
+                {problems > 0 ? (
+                  <button className="wide accent" onClick={jump}>
+                    Por revisar · {problems}
+                  </button>
+                ) : (
+                  seen.length > 1 && (
+                    <p>
+                      {seen.reduce((v, i) => v + week[i].list.length, 0)}{" "}
+                      ejercicios · Toca un día para editarlo
+                    </p>
+                  )
+                )}
                 {seen.map((i) => {
                   const a = week[i];
                   return (
                     <section key={i}>
-                      <details open>
+                      <details
+                        open={
+                          seen.length === 1 || a.list.some((m) => !valid(m))
+                        }
+                      >
                         <summary>
                           {days[i]} ·{" "}
                           {a.rest ? "Descanso" : a.list.length + " ejercicios"}{" "}

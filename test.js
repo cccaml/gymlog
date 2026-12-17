@@ -45,7 +45,9 @@ try {
   await p.getByLabel("Peso", { exact: true }).fill("60");
   await click("Registrar serie 1");
   await has("Registrar serie 2");
-  await p.screenshot({ path: "../fase1.png" });
+  await p.locator(".sticky:enabled").waitFor();
+  await p.evaluate(() => document.fonts.ready.then(() => true));
+  await p.screenshot({ path: "../GymLog-UX.png" });
   await ctx.setOffline(true);
   await p.close();
   p = await ctx.newPage();

@@ -38,7 +38,7 @@ Ajustes → Exportar JSON. Guarda el archivo en Archivos o iCloud Drive y compru
 
 ## Cómo está construido
 
-React divide la interfaz en componentes. TypeScript controla que una serie, un día y un ejercicio tengan los campos esperados. Vite convierte el código en los archivos web de dist. La hoja CSS usa Tahoma cuando está disponible y Verdana o la fuente del sistema como alternativas. Los iconos vienen de Lucide y las gráficas son SVG locales.
+React divide la interfaz en componentes. TypeScript controla que una serie, un día y un ejercicio tengan los campos esperados. Vite convierte el código en los archivos web de dist. La interfaz usa Manrope variable alojada localmente con licencia OFL. La fuente del sistema queda como alternativa. Los iconos vienen de Lucide y las gráficas son SVG locales.
 
 - model.ts reúne tipos, catálogo, interpretación del texto y funciones de historial. La planificación guarda una versión por fecha de cambio. Las sesiones copian los datos del ejercicio para mantener el pasado. Los nombres normalizados identifican ejercicios.
 - main.tsx controla la sesión y los formularios. Dexie simplifica IndexedDB. La tabla state guarda preferencias y planificación. logs guarda una sesión por clave de inicio. Una transacción hace que los cambios se confirmen juntos. El contador de revisión protege frente a escrituras de pestañas desactualizadas.
