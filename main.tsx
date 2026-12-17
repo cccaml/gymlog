@@ -4,6 +4,8 @@ import Dexie from "dexie";
 import {
   Settings,
   Moon,
+  Sun,
+  MonitorSmartphone,
   House,
   Dumbbell,
   CalendarDays,
@@ -57,7 +59,18 @@ async function boot() {
     ...(state?.data ?? initial),
     sessions: await db.table("logs").toArray(),
   };
-  root.render(<App />);
+  const system = matchMedia("(prefers-color-scheme: light)");
+  const apply = () => {
+    const light =
+      d.theme === "light" || (d.theme === "system" && system.matches);
+    document.documentElement.dataset.theme = light ? "light" : "dark";
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", light ? "#f5f6f8" : "#090f18");
+  };
+  apply();
+  system.addEventListener("change", apply);
+  root.render(<App apply={apply} />);
 }
 boot().catch(() =>
   alert("No se pudo abrir IndexedDB. Revisa el almacenamiento y recarga."),
@@ -185,7 +198,7 @@ function Timer({ refresh }: { refresh: () => void }) {
               background:
                 "conic-gradient(var(--accent) " +
                 Math.min(1, seconds / (d.duration || 90)) +
-                "turn,#354151 0)",
+                "turn,var(--line) 0)",
             }}
           />
           {[Math.floor(seconds / 60), seconds % 60]
@@ -221,7 +234,7 @@ function Timer({ refresh }: { refresh: () => void }) {
     </section>
   );
 }
-function App() {
+function App({ apply }: { apply: () => void }) {
   const [, render] = useState(0),
     refresh = () => render((v) => v + 1);
   const [tab, T] = useState(0),
@@ -613,7 +626,7 @@ function App() {
                             } else mark();
                           }}
                         >
-                          {r.at ? <Check color="#ff985c" /> : "○"}
+                          {r.at ? <Check color="var(--ink-accent)" /> : "○"}
                         </button>
                       </div>
                     ))}
@@ -771,7 +784,10 @@ function App() {
                 {seen.map((i) => {
                   const a = week[i];
                   return (
-                    <section key={i} className={a.rest ? "rest-day" : undefined}>
+                    <section
+                      key={i}
+                      className={a.rest ? "rest-day" : undefined}
+                    >
                       <details
                         open={
                           seen.length === 1 || a.list.some((m) => !valid(m))
@@ -1009,7 +1025,40 @@ function App() {
               </>
             )}
             {modal === "Ajustes" && (
-              <Backup d={d} save={(a) => save(undefined, a)} />
+              <>
+                <section>
+                  <h2>Apariencia</h2>
+                  <div
+                    className="theme-options"
+                    role="group"
+                    aria-label="Apariencia"
+                  >
+                    {(["light", "dark", "system"] as const).map((theme, i) => {
+                      const Icon = [Sun, Moon, MonitorSmartphone][i];
+                      return (
+                        <button
+                          key={theme}
+                          aria-pressed={(d.theme ?? "dark") === theme}
+                          onClick={() => {
+                            d.theme = theme;
+                            apply();
+                            save();
+                          }}
+                        >
+                          <Icon size={21} />
+                          {["Claro", "Oscuro", "Sistema"][i]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <small>
+                    {d.theme === "system"
+                      ? "Cambia con el tema de tu dispositivo."
+                      : "Elige Sistema para seguir el tema del iPhone."}
+                  </small>
+                </section>
+                <Backup d={d} save={(a) => save(undefined, a)} />
+              </>
             )}
           </article>
         </div>

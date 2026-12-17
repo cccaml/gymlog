@@ -67,6 +67,7 @@ export type Data = {
   duration?: number;
   body: Record<string, number>;
   backup: number;
+  theme?: "dark" | "light" | "system";
 };
 export const initial: Data = {
   v: 1,

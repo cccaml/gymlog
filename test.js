@@ -24,20 +24,41 @@ const url = "http://127.0.0.1:4174/",
 try {
   await p.goto(url);
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await btn("Ajustes");
+  await click("Sistema");
+  for (const colorScheme of ["dark", "light"]) {
+    await p.emulateMedia({ colorScheme });
+    await p.locator("html[data-theme=" + colorScheme + "]").waitFor();
+  }
+  await click("Oscuro");
+  await click("Claro");
+  await btn("Cerrar");
+  await p.reload();
+  await p.locator("html[data-theme=light]").waitFor();
   await click("Rutina");
-  const friday=p.locator(".pick").nth(4)
-  await friday.click()
-  const rest=p.getByRole("checkbox")
-  await rest.check()
-  await p.locator("article section.rest-day").waitFor()
-  await click("Guardar rutina")
-  await p.locator(".pick.rest-day svg.lucide-moon").waitFor()
-  await p.evaluate(()=>document.fonts.ready.then(()=>true))
-  assert.equal(await p.locator(".pick small").last().evaluate(el=>el.scrollWidth<=el.clientWidth && getComputedStyle(el).whiteSpace==="nowrap"),true)
-  await friday.click()
-  await rest.uncheck()
-  await click("Guardar rutina")
-  await p.locator(".pick.rest-day").waitFor({state:"detached"})
+  const friday = p.locator(".pick").nth(4);
+  await friday.click();
+  const rest = p.getByRole("checkbox");
+  await rest.check();
+  await p.locator("article section.rest-day").waitFor();
+  await click("Guardar rutina");
+  await p.locator(".pick.rest-day svg.lucide-moon").waitFor();
+  await p.evaluate(() => document.fonts.ready.then(() => true));
+  assert.equal(
+    await p
+      .locator(".pick small")
+      .last()
+      .evaluate(
+        (el) =>
+          el.scrollWidth <= el.clientWidth &&
+          getComputedStyle(el).whiteSpace === "nowrap",
+      ),
+    true,
+  );
+  await friday.click();
+  await rest.uncheck();
+  await click("Guardar rutina");
+  await p.locator(".pick.rest-day").waitFor({ state: "detached" });
   await click("Pegar rutina");
   const name = days[weekday(date())];
   const paste = async (s) => {
@@ -61,6 +82,9 @@ try {
   await p.locator(".sticky:enabled").waitFor();
   await p.evaluate(() => document.fonts.ready.then(() => true));
   await p.screenshot({ path: "../GymLog-UX.png" });
+  await btn("Ajustes");
+  await click("Oscuro");
+  await btn("Cerrar");
   await ctx.setOffline(true);
   await p.close();
   p = await ctx.newPage();

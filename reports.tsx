@@ -213,6 +213,7 @@ const schema = z
   .object({
     v: z.literal(1),
     backup: time,
+    theme: z.enum(["dark", "light", "system"]).optional(),
     timer: z.int(),
     duration: z.int().nonnegative().optional(),
     notes: z.record(str, str),
@@ -354,12 +355,12 @@ function Chart({ points }: { points: { day: string; y: number }[] }) {
         }}
       >
         {[15, 50, 85, 120].map((y) => (
-          <path key={y} d={"M10 " + y + "H310"} stroke="#394350" />
+          <path key={y} d={"M10 " + y + "H310"} stroke="var(--line)" />
         ))}
         <polyline
           points={xy.map((a) => a.join(",")).join(" ")}
           fill="none"
-          stroke="#ff995d"
+          stroke="var(--ink-accent)"
           strokeWidth="3"
         />
         {xy.map(([x, y], i) => (
@@ -368,7 +369,7 @@ function Chart({ points }: { points: { day: string; y: number }[] }) {
             cx={x}
             cy={y}
             r={focus === i ? 6 : 3.5}
-            fill={focus === i ? "white" : "#ff995d"}
+            fill={focus === i ? "currentColor" : "var(--ink-accent)"}
           />
         ))}
       </svg>

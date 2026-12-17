@@ -7,6 +7,7 @@
 }
 :root {
   --accent: #ff995d;
+  --ink-accent: var(--accent);
   --bg: #090f18;
   --card: #161f2b;
   --line: #313b49;
@@ -200,7 +201,7 @@ nav button {
 }
 .on,
 .accent {
-  color: var(--accent);
+  color: var(--ink-accent);
 }
 main:has(.sticky) {
   padding-bottom: calc(172px + env(safe-area-inset-bottom));
@@ -419,7 +420,7 @@ header button {
   font-size: 14px;
 }
 .step svg {
-  color: var(--accent);
+  color: var(--ink-accent);
 }
 progress {
   display: block;
@@ -456,7 +457,7 @@ progress {
   color: white;
 }
 .grid.active > span {
-  color: var(--accent);
+  color: var(--ink-accent);
   font-weight: 700;
 }
 .grid button {
@@ -491,7 +492,7 @@ progress {
 }
 .rest .between button {
   margin-left: auto;
-  color: var(--accent);
+  color: var(--ink-accent);
 }
 .rest .line {
   gap: 8px;
@@ -572,9 +573,118 @@ main:has(.sticky) .rest + .sticky + button {
     )
   );
 }
-.pick small {white-space: nowrap; flex: 0 0 52px; padding-inline: 5px;}
-.pick.rest-day, article section.rest-day { background: #292a2d; border-color: #414246; color: #dadbdf; }
-.pick.rest-day small {background:#404145;color:#ededee}
-.pick.rest-day div {display:flex;align-items:center;gap:10px}
-.pick.rest-day svg {color:#c7c8cd}
-.rest-day input[type="checkbox"] {accent-color:#c7c8cd}
+.pick small {
+  white-space: nowrap;
+  flex: 0 0 52px;
+  padding-inline: 5px;
+}
+.pick.rest-day,
+article section.rest-day {
+  background: #292a2d;
+  border-color: #414246;
+  color: #dadbdf;
+}
+.pick.rest-day small {
+  background: #404145;
+  color: #ededee;
+}
+.pick.rest-day div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pick.rest-day svg {
+  color: #c7c8cd;
+}
+.rest-day input[type="checkbox"] {
+  accent-color: #c7c8cd;
+}
+.theme-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 16px 0 10px;
+}
+.theme-options button {
+  flex-direction: column;
+  min-height: 78px;
+  font-size: 14px;
+  border: 1px solid var(--line);
+}
+.theme-options [aria-pressed="true"] {
+  color: var(--ink-accent);
+  border-color: currentColor;
+  background: #ff995d1a;
+  font-weight: 700;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f5f6f8;
+  --card: #fff;
+  --line: #dbe0e6;
+  --sub: #526071;
+  --accent: #ff9753;
+  --ink-accent: #a73e04;
+  color: #152336;
+}
+[data-theme="light"] :is(section, .pick, nav) {
+  background: white;
+  border-color: var(--line);
+  box-shadow: 0 3px 10px #13233d07;
+}
+[data-theme="light"] :is(input, textarea, select, .wide, .line button) {
+  border-color: #b5bfca;
+  background: #fff;
+}
+[data-theme="light"]
+  :is(.work .between button, .work .line button, .rest .line button) {
+  background: #edf1f6;
+}
+[data-theme="light"] .pick small {
+  background: #ffebda;
+  color: #923805;
+}
+[data-theme="light"] :is(.pick.rest-day, article section.rest-day) {
+  background: #e3e5e9;
+  color: #505762;
+  border-color: #d5d8dd;
+}
+[data-theme="light"] .pick.rest-day small {
+  background: #cdd2d9;
+  color: #36404b;
+}
+[data-theme="light"] .pick.rest-day svg {
+  color: #505762;
+}
+[data-theme="light"] .rest-day input {
+  accent-color: #59606b;
+}
+[data-theme="light"] .grid {
+  border-color: var(--line);
+}
+[data-theme="light"] .active {
+  background: #fff0e5;
+}
+[data-theme="light"] .grid :is(input, select) {
+  color: #172636;
+  border-color: #cc6627;
+}
+[data-theme="light"] :is(.invalid p, p.invalid, .Perdido) {
+  color: #a72620;
+}
+[data-theme="light"] .Sin {
+  color: #647185;
+}
+[data-theme="light"] .chosen {
+  outline-color: #384656;
+}
+[data-theme="light"] .Descanso {
+  border-color: #798596;
+}
+[data-theme="light"] progress::-webkit-progress-bar {
+  background: #e5e9ee;
+}
+[data-theme="light"] .line button.on {
+  background: #ffebda;
+  border-color: #cc6627;
+}
