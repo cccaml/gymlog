@@ -77,6 +77,18 @@ try {
   await click("Hoy");
   await click("Empezar entrenamiento");
   await p.getByLabel("Peso", { exact: true }).fill("60");
+  await btn("Sumar 2,5 kg");
+  await btn("Sumar 1 rep");
+  assert.equal(
+    await p.getByLabel("Peso", { exact: true }).inputValue(),
+    "62.5",
+  );
+  assert.equal(
+    await p.getByLabel("Repeticiones", { exact: true }).inputValue(),
+    "9",
+  );
+  await btn("Restar 2,5 kg");
+  await btn("Restar 1 rep");
   await click("Registrar serie 1");
   await has("Registrar serie 2");
   await p.locator(".sticky:enabled").waitFor();
@@ -85,6 +97,7 @@ try {
   await btn("Ajustes");
   await click("Oscuro");
   await btn("Cerrar");
+  await p.screenshot({ path: "../GymLog-Oscuro.png" });
   await ctx.setOffline(true);
   await p.close();
   p = await ctx.newPage();

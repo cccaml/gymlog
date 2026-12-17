@@ -89,7 +89,7 @@ function Num({
   decimal?: boolean;
 }) {
   const [v, V] = useState(String(value));
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     if (Number.isFinite(value) && +v !== value) V(String(value));
   }, [value]);
   return (
@@ -558,7 +558,12 @@ function App({ apply }: { apply: () => void }) {
                     className="between step"
                     onClick={() => M("Ejercicios")}
                   >
-                    Ejercicio {idx + 1} de {s.items.length} <Ellipsis />
+                    Ejercicio {idx + 1} de {s.items.length}{" "}
+                    <small>
+                      {count(s)} de {s.items.flatMap((y) => y.rows).length}{" "}
+                      series
+                    </small>
+                    <Ellipsis />
                   </button>
                   <progress
                     value={count(s)}
@@ -630,6 +635,45 @@ function App({ apply }: { apply: () => void }) {
                         </button>
                       </div>
                     ))}
+                    {next && !x.skip && (
+                      <div
+                        className="quick"
+                        role="group"
+                        aria-label="Ajustar la serie actual"
+                      >
+                        {(["kg", "r"] as const).map((k) => {
+                          const step = k === "kg" ? 2.5 : 1;
+                          const label = k === "kg" ? "2,5 kg" : "1 rep";
+                          const change = (delta: number) => {
+                            next[k] = Math.max(
+                              k === "kg" ? 0 : 1,
+                              Math.min(
+                                k === "kg" ? 9999 : 999,
+                                Math.round((next[k] + delta) * 100) / 100,
+                              ),
+                            );
+                            refresh();
+                          };
+                          return (
+                            <div key={k}>
+                              <button
+                                aria-label={"Restar " + label}
+                                onClick={() => change(-step)}
+                              >
+                                −
+                              </button>
+                              <span>{label}</span>
+                              <button
+                                aria-label={"Sumar " + label}
+                                onClick={() => change(step)}
+                              >
+                                +
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                     <div className="line">
                       {["Serie", "Calentar"].map((a, i) => (
                         <button
@@ -693,7 +737,18 @@ function App({ apply }: { apply: () => void }) {
       {tab === 1 && (
         <>
           <h1>Mi rutina</h1>
-          <p>Semana habitual</p>
+          <p>
+            {schedule.some((a) => a.rest || a.list.length)
+              ? [
+                  schedule.filter((a) => a.list.length).length +
+                    " días de entrenamiento",
+                  schedule.reduce(
+                    (n, a) => n + a.list.reduce((v, m) => v + m.n, 0),
+                    0,
+                  ) + " series",
+                ].join(" · ")
+              : "Semana habitual"}
+          </p>
           {schedule.map(pick)}
           <button className="primary" onClick={() => M("Pegar rutina")}>
             Pegar rutina
@@ -706,6 +761,7 @@ function App({ apply }: { apply: () => void }) {
         {[House, Dumbbell, CalendarDays, TrendingUp].map((Icon, i) => (
           <button
             key={i}
+            aria-current={tab === i ? "page" : undefined}
             className={tab === i ? "on" : ""}
             onClick={() => go(i)}
           >
@@ -890,7 +946,12 @@ function App({ apply }: { apply: () => void }) {
             {s && modal === "Ejercicios" && (
               <>
                 {s.items.map((y, i) => (
-                  <button key={i} className="wide" onClick={() => select(i)}>
+                  <button
+                    key={i}
+                    className="wide"
+                    aria-current={i === idx ? "step" : undefined}
+                    onClick={() => select(i)}
+                  >
                     {y.name} ·{" "}
                     {y.skip
                       ? "Saltado"

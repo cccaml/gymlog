@@ -688,3 +688,48 @@ article section.rest-day {
   background: #ffebda;
   border-color: #cc6627;
 }
+.quick {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 12px 0 8px;
+}
+.quick > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.quick button {
+  font-size: 21px;
+  width: 44px;
+  color: var(--ink-accent);
+  font-weight: 600;
+}
+.quick span {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.quick button:active {
+  background: #ff995d25;
+}
+.step small {
+  margin-left: auto;
+  font-size: 12px;
+}
+article .wide[aria-current="step"] {
+  border-color: var(--ink-accent);
+  color: var(--ink-accent);
+}
+@media (max-width: 360px) {
+  .quick span {
+    font-size: 11px;
+  }
+  .quick {
+    gap: 5px;
+  }
+  .step {
+    gap: 5px;
+  }
+}
