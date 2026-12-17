@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import Dexie from "dexie";
 import {
   Settings,
+  Moon,
   House,
   Dumbbell,
   CalendarDays,
@@ -377,11 +378,12 @@ function App() {
   const pick = (a: Day, i: number) => (
     <button
       key={i}
-      className="pick"
+      className={a.rest ? "pick rest-day" : "pick"}
       onClick={() => (tab === 1 ? open(i) : start(a, days[i]))}
     >
       <small>{days[i].slice(0, 3).toUpperCase()}</small>
       <div>
+        {a.rest && <Moon size={18} aria-hidden="true" />}
         {title(a)}
         {!!a.list.length && <sub>{a.list.length} ejercicios</sub>}
       </div>
@@ -769,7 +771,7 @@ function App() {
                 {seen.map((i) => {
                   const a = week[i];
                   return (
-                    <section key={i}>
+                    <section key={i} className={a.rest ? "rest-day" : undefined}>
                       <details
                         open={
                           seen.length === 1 || a.list.some((m) => !valid(m))

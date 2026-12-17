@@ -25,6 +25,19 @@ try {
   await p.goto(url);
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await click("Rutina");
+  const friday=p.locator(".pick").nth(4)
+  await friday.click()
+  const rest=p.getByRole("checkbox")
+  await rest.check()
+  await p.locator("article section.rest-day").waitFor()
+  await click("Guardar rutina")
+  await p.locator(".pick.rest-day svg.lucide-moon").waitFor()
+  await p.evaluate(()=>document.fonts.ready.then(()=>true))
+  assert.equal(await p.locator(".pick small").last().evaluate(el=>el.scrollWidth<=el.clientWidth && getComputedStyle(el).whiteSpace==="nowrap"),true)
+  await friday.click()
+  await rest.uncheck()
+  await click("Guardar rutina")
+  await p.locator(".pick.rest-day").waitFor({state:"detached"})
   await click("Pegar rutina");
   const name = days[weekday(date())];
   const paste = async (s) => {

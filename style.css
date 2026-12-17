@@ -572,3 +572,9 @@ main:has(.sticky) .rest + .sticky + button {
     )
   );
 }
+.pick small {white-space: nowrap; flex: 0 0 52px; padding-inline: 5px;}
+.pick.rest-day, article section.rest-day { background: #292a2d; border-color: #414246; color: #dadbdf; }
+.pick.rest-day small {background:#404145;color:#ededee}
+.pick.rest-day div {display:flex;align-items:center;gap:10px}
+.pick.rest-day svg {color:#c7c8cd}
+.rest-day input[type="checkbox"] {accent-color:#c7c8cd}
