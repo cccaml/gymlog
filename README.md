@@ -64,3 +64,13 @@ npm run preview
 ```
 
 En PowerShell usa $env:WEBKIT="1" antes de npm test para WebKit. En Linux pueden hacer falta las bibliotecas del navegador. Para actualizar Pages reemplaza el contenido de docs con el de dist después de compilar y sube los cambios. Mantén la URL. Cierra todas las ventanas de GymLog y abre de nuevo con internet para activar una actualización.
+
+## Unidades y carga inicial
+
+Dentro de cada ejercicio de Rutina, toca el resumen de unidades para editar la medida, la carga y el peso inicial. Los datos de Excel se usan por defecto. La pausa se expresa en segundos y puede cambiarse en Pausa s. El último registro con las mismas unidades tiene prioridad sobre el peso inicial.
+
+- Con kg c/u se registra el peso de una mancuerna y se cuentan dos para el volumen. Si usas una sola, elige kg totales.
+- En repeticiones por lado se registra un lado. Se cuentan los dos lados para el total de repeticiones y el volumen, y una serie para el grupo muscular.
+- En segundos se escribe la duración realizada. El descanso se mide aparte. Progreso muestra la mejor serie y el tiempo acumulado sin calcular volumen ni 1RM para ese ejercicio.
+
+Los cambios de unidad aplican a las sesiones nuevas. Cada combinación de ejercicio y unidades tiene su propio historial de progreso.

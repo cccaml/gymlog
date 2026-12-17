@@ -11,3 +11,11 @@ El máximo de cada rango de series y pausas se usa como objetivo editable. El ob
 Pruebas superadas con npm run build, node import.test.js (local privado), node excel.test.js y Playwright en Chromium y WebKit con ambos temas. Se comprobó la cancelación, el rechazo de una tabla incompleta, la corrección, el guardado y la restauración de los metadatos. Falta prueba en iPhone físico con portapapeles de Excel.
 
 Próxima prioridad: integrar unidades y medidas al registrar y calcular volumen, conservando la compatibilidad con sesiones anteriores.
+
+## 2. Registro de carga y tiempo
+
+Base cf21e499. Se verificaron los archivos de main, docs y GymLog-noche-1.zip antes de editar. Las plantillas leen las medidas desde Excel o el editor. Las sesiones guardan una copia de measure, pair e initialKg. Los registros antiguos siguen en kg totales y repeticiones. El calendario y los resúmenes separan tiempo y volumen. Las pausas siguen el objetivo editable y los ejercicios cronometrados admiten registro manual de segundos.
+
+Pasaron npm run build, node import.test.js (privado), node excel.test.js, node measures.test.js y Playwright en Chromium y WebKit. La sesión sintética de prueba sumó 500 kg, 36 repeticiones y 30 segundos, también después de restaurar el JSON. Se probaron los dos temas, la reapertura offline y una pausa de 75 segundos. Falta validación física en iPhone.
+
+Siguiente mejora prevista: alternativas, notas de progresión y memoria de grupos musculares.

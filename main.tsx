@@ -1,3 +1,11 @@
+import {
+  units,
+  label,
+  kgLabel,
+  description,
+  totals,
+  compatible,
+} from "./model";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import Dexie from "dexie";
@@ -171,6 +179,60 @@ function Editor({ m, refresh }: { m: Move; refresh: () => void }) {
           </label>
         ))}
       </div>
+      <details>
+        <summary>
+          {kgLabel(m)} ·{" "}
+          {units(m).measure === "time"
+            ? "Segundos"
+            : units(m).measure === "side"
+              ? "Reps por lado"
+              : "Repeticiones"}{" "}
+          · {units(m).initialKg} kg iniciales
+        </summary>
+        <label>
+          Medición
+          <select
+            value={units(m).measure}
+            onChange={(e) => {
+              m.measure = e.target.value as Move["measure"];
+              refresh();
+            }}
+          >
+            <option value="reps">Repeticiones</option>
+            <option value="side">Repeticiones por lado</option>
+            <option value="time">Segundos</option>
+          </select>
+        </label>
+        <label>
+          Carga
+          <select
+            value={units(m).pair ? "pair" : "total"}
+            onChange={(e) => {
+              m.pair = e.target.value === "pair";
+              refresh();
+            }}
+          >
+            <option value="total">kg totales o lastre</option>
+            <option value="pair">kg por mancuerna (2)</option>
+          </select>
+        </label>
+        <label>
+          Peso inicial ({kgLabel(m)})
+          <Num
+            decimal
+            label="Peso inicial"
+            value={units(m).initialKg}
+            set={(v) => {
+              m.initialKg = v;
+              refresh();
+            }}
+          />
+        </label>
+        <small>
+          Se usa si no hay series anteriores con las mismas unidades. Para peso
+          corporal sin lastre, usa 0.
+        </small>
+      </details>
     </>
   );
 }
@@ -237,8 +299,10 @@ function Timer({ refresh }: { refresh: () => void }) {
 }
 function Recap({ session }: { session: Session }) {
   const rows = session.items.flatMap(effective);
-  const volume = rows.reduce((v, r) => v + r.kg * r.r, 0);
-  const reps = rows.reduce((v, r) => v + r.r, 0);
+  const stats = session.items.map(totals);
+  const volume = stats.reduce((v, r) => v + r.volume, 0);
+  const seconds = stats.reduce((v, r) => v + r.seconds, 0);
+  const reps = stats.reduce((v, r) => v + r.reps, 0);
   return (
     <section className="recap">
       <small>
@@ -261,6 +325,7 @@ function Recap({ session }: { session: Session }) {
           </div>
         ))}
       </div>
+      {seconds > 0 && <p>Tiempo bajo esfuerzo · {seconds} s</p>}
       <details>
         <summary>Ver ejercicios</summary>
         {session.items.map((y, i) => (
@@ -268,7 +333,7 @@ function Recap({ session }: { session: Session }) {
             {y.name}
             <sub>
               {effective(y)
-                .map((r) => (r.kg ? r.kg + " kg × " : "") + r.r + " reps")
+                .map((r) => description(y, r))
                 .join(" · ") || (y.skip ? "Saltado" : "Sin series efectivas")}
             </sub>
           </div>
@@ -485,7 +550,7 @@ function App({ apply }: { apply: () => void }) {
         0,
       )
     : 0;
-  const previous = x ? history(d, x.name, s?.start).slice(-3).reverse() : [];
+  const previous = x ? compatible(d, x, s?.start).slice(-3).reverse() : [];
   const noteKey = "_" + norm(x?.name ?? "");
   const finish = () => {
     if (!s || busy) return;
@@ -511,7 +576,17 @@ function App({ apply }: { apply: () => void }) {
   const fields = (r: Row) => (
     <>
       <Num label="Peso" decimal value={r.kg} set={(v) => (r.kg = v)} />
-      <Num label="Repeticiones" value={r.r} set={(v) => (r.r = v)} />
+      <Num
+        label={
+          x?.measure === "time"
+            ? "Segundos"
+            : x?.measure === "side"
+              ? "Repeticiones por lado"
+              : "Repeticiones"
+        }
+        value={r.r}
+        set={(v) => (r.r = v)}
+      />
       <select
         aria-label="RIR"
         value={r.rir}
@@ -601,7 +676,7 @@ function App({ apply }: { apply: () => void }) {
                         {m.name}
                         <small>
                           {m.n} × {m.min}
-                          {m.max !== m.min ? "–" + m.max : ""}
+                          {m.max !== m.min ? "–" + m.max : ""} {label(m)}
                         </small>
                       </button>
                     ))}
@@ -675,13 +750,30 @@ function App({ apply }: { apply: () => void }) {
                     </div>
                     <p>
                       {x.g} · {x.n} × {x.min}
-                      {x.max !== x.min ? "–" + x.max : ""} · {x.sec} s
+                      {x.max !== x.min ? "–" + x.max : ""} {label(x)} · Pausa{" "}
+                      {x.sec} s
                     </p>
+                    {(x.pair ||
+                      x.measure === "side" ||
+                      x.measure === "time") && (
+                      <p className="accent">
+                        {[
+                          x.pair ? "Peso por mancuerna (2)" : "",
+                          x.measure === "side"
+                            ? "Reps por lado (ambos lados)"
+                            : x.measure === "time"
+                              ? "Segundos sin volumen en kg"
+                              : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    )}
                     {previous[0] && (
                       <sub>
                         Anterior ·{" "}
                         {previous[0].rows
-                          .map((r) => r.kg + "×" + r.r)
+                          .map((r) => description(x, r))
                           .join(" / ")}
                       </sub>
                     )}
@@ -712,8 +804,8 @@ function App({ apply }: { apply: () => void }) {
                     )}
                     <div className="grid muted">
                       <span>Serie</span>
-                      <span>kg</span>
-                      <span>Reps</span>
+                      <span>{kgLabel(x)}</span>
+                      <span>{label(x)}</span>
                       <span>RIR</span>
                       <Check size={17} />
                     </div>
@@ -759,7 +851,12 @@ function App({ apply }: { apply: () => void }) {
                       >
                         {(["kg", "r"] as const).map((k) => {
                           const step = k === "kg" ? 2.5 : 1;
-                          const label = k === "kg" ? "2,5 kg" : "1 rep";
+                          const label =
+                            k === "kg"
+                              ? "2,5 kg"
+                              : x.measure === "time"
+                                ? "1 s"
+                                : "1 rep";
                           const change = (delta: number) => {
                             next[k] = Math.max(
                               k === "kg" ? 0 : 1,
@@ -939,8 +1036,8 @@ function App({ apply }: { apply: () => void }) {
                 )}
                 <div className="batch">
                   <small>Serie</small>
-                  <small>kg</small>
-                  <small>Reps</small>
+                  <small>{kgLabel(x)}</small>
+                  <small>{label(x)}</small>
                   <small>RIR</small>
                 </div>
                 {batch.map((r, i) => (
@@ -1020,9 +1117,9 @@ function App({ apply }: { apply: () => void }) {
                 {seen.some((i) => week[i].list.some((m) => m.source)) && (
                   <p>
                     Excel · Se usa el máximo de los rangos de series y descanso.
-                    El peso inicial, las unidades, los segundos y las
-                    repeticiones por lado quedan como referencia. El registro
-                    sigue en kg y repeticiones.
+                    Revisa la medida y el peso inicial de cada ejercicio. El
+                    historial compatible tiene prioridad. «kg c/u» supone dos
+                    mancuernas.
                   </p>
                 )}
                 {problems > 0 ? (
@@ -1273,7 +1370,7 @@ function App({ apply }: { apply: () => void }) {
                 <h3>{x.name}</h3>
                 {previous.map(({ s, rows }, i) => (
                   <p key={i}>
-                    {s.day} · {rows.map((r) => r.kg + " × " + r.r).join(", ")}
+                    {s.day} · {rows.map((r) => description(x, r)).join(", ")}
                   </p>
                 ))}
                 <textarea
@@ -1295,7 +1392,9 @@ function App({ apply }: { apply: () => void }) {
             )}
             {draft && x && s && (
               <>
-                <p>kg · Reps · RIR</p>
+                <p>
+                  {kgLabel(x)} · {label(x)} · RIR
+                </p>
                 <div className="line">{fields(draft)}</div>
                 <button className="primary" onClick={mark}>
                   Guardar cambios

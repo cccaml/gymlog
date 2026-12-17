@@ -35,6 +35,9 @@ export const norm = (s: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/\s+/g, " ");
 export type Move = {
+  measure?: "reps" | "side" | "time";
+  pair?: boolean;
+  initialKg?: number;
   source?: Record<
     | "group"
     | "alternative"
@@ -384,13 +387,67 @@ export function history(d: Data, name: string, before = Infinity) {
         .map((x) => ({ s, x, rows: effective(x) })),
     );
 }
+// Only infer from Excel for plans. Older sessions must keep their recorded units.
+export function units(m: Move) {
+  const sheet = "rows" in m ? undefined : m.source;
+  const target = norm(sheet?.reps ?? "");
+  const measure =
+    m.measure ??
+    (/lado$/.test(target)
+      ? "side"
+      : /\d\s*s(?:eg(?:undos?)?\.?)?$/.test(target)
+        ? "time"
+        : "reps");
+  const pair =
+    m.pair ?? /c\s*\/\s*u|por mancuerna|cada una/.test(norm(sheet?.unit ?? ""));
+  const weight = Number(sheet?.weight.replace(",", "."));
+  const initialKg =
+    m.initialKg ??
+    (Number.isFinite(weight) && weight >= 0 && weight <= 9999 ? weight : 0);
+  return { measure, pair, initialKg };
+}
+export const label = (m: Move) =>
+  units(m).measure === "time"
+    ? "s"
+    : units(m).measure === "side"
+      ? "Lado"
+      : "Reps";
+export const kgLabel = (m: Move) => (units(m).pair ? "kg c/u" : "kg");
+export const description = (x: Item, r: Row) =>
+  r.kg +
+  " " +
+  kgLabel(x) +
+  " × " +
+  r.r +
+  (x.measure === "time" ? " s" : x.measure === "side" ? " por lado" : "");
+export function totals(x: Item) {
+  const rows = effective(x);
+  const amount = rows.reduce((v, r) => v + r.r, 0);
+  const factor = x.measure === "side" ? 2 : 1;
+  return {
+    seconds: x.measure === "time" ? amount : 0,
+    reps: x.measure === "time" ? 0 : amount * factor,
+    volume:
+      x.measure === "time"
+        ? 0
+        : rows.reduce((v, r) => v + r.r * r.kg, 0) * factor * (x.pair ? 2 : 1),
+  };
+}
+export function compatible(d: Data, m: Move, before = Infinity) {
+  const u = units(m);
+  return history(d, m.name, before).filter(
+    ({ x }) => units(x).measure === u.measure && !!x.pair === u.pair,
+  );
+}
 export function item(d: Data, m: Move): Item {
-  const prev = history(d, m.name).at(-1)?.rows;
+  const prev = compatible(d, m).at(-1)?.rows;
+  const u = units(m);
   return {
     ...m,
+    ...u,
     skip: false,
     rows: Array.from({ length: m.n }, (_, i) => ({
-      kg: prev?.[i]?.kg ?? prev?.at(-1)?.kg ?? 0,
+      kg: prev?.[i]?.kg ?? prev?.at(-1)?.kg ?? u.initialKg,
       r: prev?.[i]?.r ?? m.min,
       rir: "",
       warm: false,
@@ -399,6 +456,8 @@ export function item(d: Data, m: Move): Item {
   };
 }
 export const valid = (m: Move) =>
+  units(m).initialKg >= 0 &&
+  units(m).initialKg <= 9999 &&
   !!m.name.trim() &&
   groups.includes(m.g) &&
   [m.min, m.max, m.n, m.sec].every(Number.isInteger) &&

@@ -1,3 +1,11 @@
+import {
+  units,
+  totals,
+  description,
+  kgLabel,
+  compatible,
+  type Item,
+} from "./model";
 import { useEffect } from "react";
 import { useState } from "react";
 import {
@@ -21,7 +29,8 @@ const month = (delta: number) => {
   let t = new Date();
   return new Date(t.getFullYear(), t.getMonth() + delta, 1);
 };
-const volume = (s: Session) => vol(s.items.flatMap(effective));
+const volume = (s: Session) =>
+  s.items.reduce((v, x) => v + totals(x).volume, 0);
 export function Calendar({ d }: { d: Data }) {
   const [offset, O] = useState(0),
     [chosen, C] = useState(date());
@@ -32,6 +41,9 @@ export function Calendar({ d }: { d: Data }) {
   const sessions = d.sessions.filter(
     (a) => a.day.startsWith(prefix) && count(a),
   );
+  const seconds = sessions
+    .flatMap((a) => a.items)
+    .reduce((n, x) => n + totals(x).seconds, 0);
   const rows = sessions.flatMap((s) =>
     s.items.flatMap((x) => effective(x).map(() => x.g)),
   );
@@ -129,9 +141,7 @@ export function Calendar({ d }: { d: Data }) {
                         .map(
                           (r) =>
                             (r.warm ? "C " : "") +
-                            r.kg +
-                            " kg × " +
-                            r.r +
+                            description(x, r) +
                             (r.rir ? " RIR " + r.rir : ""),
                         )
                         .join(" · ") || "Sin series"}
@@ -143,6 +153,7 @@ export function Calendar({ d }: { d: Data }) {
         </section>
       )}
       <h2>Resumen mensual</h2>
+      {seconds > 0 && <p>Series por tiempo · {fmt(seconds)} s</p>}
       <p>
         {trained} días entrenados · {lost} perdidos ·{" "}
         {fmt(sessions.reduce((v, a) => v + volume(a), 0))} kg
@@ -181,6 +192,9 @@ const pos = z.number().nonnegative(),
   time = z.int().min(0),
   str = z.string();
 const base = z.object({
+  measure: z.enum(["reps", "side", "time"]).optional(),
+  pair: z.boolean().optional(),
+  initialKg: pos.max(9999).optional(),
   source: z
     .object({
       group: str,
@@ -331,7 +345,13 @@ export function Backup({ d, save }: { d: Data; save: (d?: Data) => void }) {
     </>
   );
 }
-function Chart({ points }: { points: { day: string; y: number }[] }) {
+function Chart({
+  points,
+  unit,
+}: {
+  unit: string;
+  points: { day: string; y: number }[];
+}) {
   const [focus, F] = useState(-1);
   if (!points.length) return <p>Sin registros en este periodo.</p>;
   const max = Math.max(...points.map((a) => a.y)),
@@ -344,12 +364,14 @@ function Chart({ points }: { points: { day: string; y: number }[] }) {
   return (
     <>
       <p>{last.day}</p>
-      <strong>{fmt(last.y)} kg</strong>
+      <strong>
+        {fmt(last.y)} {unit}
+      </strong>
       <svg
         viewBox="0 0 320 140"
         width="100%"
         role="img"
-        aria-label="Evolución en kg"
+        aria-label={"Evolución en " + unit}
         onPointerDown={(e) => {
           let box = e.currentTarget.getBoundingClientRect();
           F(
@@ -394,18 +416,31 @@ function Chart({ points }: { points: { day: string; y: number }[] }) {
 }
 const maxKg = (rows: Row[]) => Math.max(0, ...rows.map((r) => r.kg));
 export function Progress({ d, save }: { d: Data; save: () => void }) {
-  const names = [
-    ...new Set(
-      d.sessions.flatMap((a) =>
-        a.items.filter((x) => effective(x).length).map((x) => x.name),
-      ),
-    ),
-  ];
+  const variants = new Map<string, Item>();
+  for (const a of d.sessions)
+    for (const x of a.items)
+      if (effective(x).length)
+        variants.set(JSON.stringify([x.name, units(x).measure, !!x.pair]), x);
+  const names = [...variants.keys()];
   const [choice, H] = useState(names[0] ?? ""),
     [mode, B] = useState(0),
     [kg, K] = useState(""),
     [period, P] = useState(0);
-  const hist = history(d, choice);
+  const selected = variants.get(choice);
+  const hist = selected ? compatible(d, selected) : [];
+  const timed = selected?.measure === "time";
+  const loadUnit = selected ? kgLabel(selected) : "kg";
+  const measureUnit = (i: number) =>
+    i === 2 ? "kg" : timed ? "s" : i ? "kg" : loadUnit;
+  const peak = (rows: Row[]) =>
+    timed ? Math.max(0, ...rows.map((r) => r.r)) : maxKg(rows);
+  const sum = (rows: Row[]) =>
+    timed
+      ? rows.reduce((v, r) => v + r.r, 0)
+      : vol(rows) *
+        (selected?.pair ? 2 : 1) *
+        (selected?.measure === "side" ? 2 : 1);
+
   const all = hist.flatMap((a) => a.rows);
   const series = Array.from(new Set(hist.map((a) => a.s))).map((s) => ({
     s,
@@ -418,7 +453,7 @@ export function Progress({ d, save }: { d: Data; save: () => void }) {
           .map(([day, y]) => ({ day, y }))
       : series.map(({ s, rows }) => ({
           day: s.day,
-          y: mode ? vol(rows) : maxKg(rows),
+          y: mode ? sum(rows) : peak(rows),
         }))
   ).filter((a) => !period || a.day >= date(month(1 - period)));
   const prev = month(-1);
@@ -438,7 +473,11 @@ export function Progress({ d, save }: { d: Data; save: () => void }) {
     <>
       <h1>Progreso</h1>
       <div className="line">
-        {["Peso máx.", "Volumen", "Corporal"].map((a, i) => (
+        {[
+          timed ? "Mejor serie" : "Peso máx.",
+          timed ? "Tiempo" : "Volumen",
+          "Corporal",
+        ].map((a, i) => (
           <button
             className={mode === i ? "on" : ""}
             key={i}
@@ -474,7 +513,15 @@ export function Progress({ d, save }: { d: Data; save: () => void }) {
       ) : names.length ? (
         <select value={choice} onChange={(e) => H(e.target.value)}>
           {names.map((n) => (
-            <option key={n}>{n}</option>
+            <option key={n} value={n}>
+              {variants.get(n)!.name}
+              {variants.get(n)!.pair ? " · kg c/u" : ""}
+              {variants.get(n)!.measure === "time"
+                ? " · segundos"
+                : variants.get(n)!.measure === "side"
+                  ? " · por lado"
+                  : ""}
+            </option>
           ))}
         </select>
       ) : (
@@ -483,12 +530,18 @@ export function Progress({ d, save }: { d: Data; save: () => void }) {
       <section>
         <p>
           {
-            ["Peso máximo por sesión", "Volumen por sesión", "Peso corporal"][
-              mode
-            ]
+            [
+              timed ? "Serie más larga" : "Peso máximo por sesión",
+              timed ? "Tiempo por sesión" : "Volumen por sesión",
+              "Peso corporal",
+            ][mode]
           }
         </p>
-        <Chart points={points} key={choice + ":" + mode + ":" + period} />
+        <Chart
+          unit={measureUnit(mode)}
+          points={points}
+          key={choice + ":" + mode + ":" + period}
+        />
         <div className="line">
           {[1, 3, 6, 12, 0].map((n) => (
             <button
@@ -508,15 +561,26 @@ export function Progress({ d, save }: { d: Data; save: () => void }) {
             <p>
               Comparado con {date(month(-1))} a {date(prev)}
             </p>
-            {[maxKg, vol].map((calc, i) => {
+            {[peak, sum].map((calc, i) => {
               const a = calc(current),
                 b = calc(past);
               return (
                 <div key={i} className="row">
-                  {i ? "Volumen" : "Peso máximo"} · {fmt(a)} kg
+                  {timed
+                    ? i
+                      ? "Tiempo"
+                      : "Mejor serie"
+                    : i
+                      ? "Volumen"
+                      : "Peso máximo"}{" "}
+                  · {fmt(a)} {measureUnit(i)}
                   <sub>
                     {b && current.length
-                      ? fmt((a / b - 1) * 100) + " % vs. " + fmt(b) + " kg"
+                      ? fmt((a / b - 1) * 100) +
+                        " % vs. " +
+                        fmt(b) +
+                        " " +
+                        measureUnit(i)
                       : "Sin referencia"}
                   </sub>
                 </div>
@@ -525,30 +589,54 @@ export function Progress({ d, save }: { d: Data; save: () => void }) {
           </section>
           <section>
             <h2>Récords personales</h2>
-            <p>
-              Mayor carga · {pr.kg} kg × {pr.r}
-            </p>
-            <p>
-              Volumen por sesión ·{" "}
-              {fmt(Math.max(...series.map((a) => vol(a.rows))))} kg
-            </p>
-            <p>
-              1RM estimado ·{" "}
-              {fmt(
-                Math.max(
-                  0,
-                  ...all
-                    .filter((r) => r.r <= 10)
-                    .map((r) => (r.r === 1 ? r.kg : r.kg * (1 + r.r / 30))),
-                ),
-              ) || "—"}{" "}
-              kg
-            </p>
-            <small>
-              Epley, series de 1 a 10 repeticiones. Se usa la carga registrada.
-            </small>
+            {timed ? (
+              <>
+                <p>Mejor serie · {peak(all)} s</p>
+                <p>
+                  Tiempo por sesión ·{" "}
+                  {Math.max(...series.map((a) => sum(a.rows)))} s
+                </p>
+              </>
+            ) : (
+              <>
+                <p>Mayor carga · {description(selected!, pr)}</p>
+                <p>
+                  Volumen por sesión ·{" "}
+                  {fmt(Math.max(...series.map((a) => sum(a.rows))))} kg
+                </p>
+                <p>
+                  1RM estimado ·{" "}
+                  {fmt(
+                    Math.max(
+                      0,
+                      ...all
+                        .filter((r) => r.r <= 10)
+                        .map((r) => (r.r === 1 ? r.kg : r.kg * (1 + r.r / 30))),
+                    ),
+                  ) || "—"}{" "}
+                  {loadUnit}
+                </p>
+                <small>
+                  Epley, series de 1 a 10 repeticiones. Se usa la carga
+                  registrada.
+                </small>
+                {(selected?.pair || selected?.measure === "side") && (
+                  <p>
+                    El volumen incluye{" "}
+                    {[
+                      selected?.pair ? "las dos mancuernas" : "",
+                      selected?.measure === "side" ? "ambos lados" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" y ")}
+                    .
+                  </p>
+                )}
+              </>
+            )}
           </section>
-          {last &&
+          {!timed &&
+            last &&
             last.s.end > 0 &&
             last.rows.length >= last.x.n &&
             last.rows.every(
@@ -556,7 +644,7 @@ export function Progress({ d, save }: { d: Data; save: () => void }) {
             ) && (
               <section>
                 <h2>Próxima sesión</h2>Completaste el rango. Si mantienes la
-                técnica, considera {fmt(last.rows[0].kg + 2.5)} kg.
+                técnica, considera {fmt(last.rows[0].kg + 2.5)} {loadUnit}.
               </section>
             )}
         </>

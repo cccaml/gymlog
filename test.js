@@ -239,6 +239,101 @@ try {
   await click("Siguiente · Flexiones");
   await p.locator(".work h2").getByText("Flexiones").waitFor();
   console.log("Resumen y posponer OK");
+  await click("Finalizar entrenamiento");
+  await click("Rutina");
+  await click("Pegar rutina");
+  const sample = [
+    [
+      name,
+      "Medidas",
+      "Pecho",
+      "Prueba par",
+      "",
+      "2",
+      "8",
+      "75 s",
+      "12,5",
+      "kg c/u",
+      "",
+    ],
+    [
+      name,
+      "Medidas",
+      "Core",
+      "Prueba tiempo",
+      "",
+      "1",
+      "30 s",
+      "45 s",
+      "-",
+      "peso corporal",
+      "",
+    ],
+    [
+      name,
+      "Medidas",
+      "Core",
+      "Prueba lado",
+      "",
+      "1",
+      "10/lado",
+      "60 s",
+      "5",
+      "kg",
+      "",
+    ],
+  ];
+  await p.locator("textarea").fill(sample.map((a) => a.join("\t")).join("\n"));
+  await click("Interpretar texto");
+  await click("Guardar rutina");
+  await click("Hoy");
+  await click("Empezar entrenamiento");
+  assert.equal(
+    await p.getByLabel("Peso", { exact: true }).inputValue(),
+    "12.5",
+  );
+  await click("Registrar serie 1");
+  await has("Registrar serie 2");
+  await p.locator(".rest strong").filter({ hasText: /01:1/ }).waitFor();
+  for (const n of ["tiempo", "lado", "fin"]) {
+    await click("Hice el ejercicio");
+    await click("Confirmar 1 serie");
+    await has("✓ Ejercicio completado");
+    if (n !== "fin") {
+      await click("Siguiente · Prueba " + n);
+      await has(n === "tiempo" ? "s" : "Lado");
+    }
+  }
+  await click("Finalizar entrenamiento");
+  const recap = p.locator(".recap").first();
+  await recap.getByText("500", { exact: true }).waitFor();
+  await recap.getByText("36", { exact: true }).waitFor();
+  await has("Tiempo bajo esfuerzo · 30 s");
+  await click("Progreso");
+  await p
+    .locator("main select")
+    .selectOption({ label: "Prueba tiempo · segundos" });
+  await has("Mejor serie · 30 s");
+  assert.equal(await p.getByText(/1RM estimado/).count(), 0);
+  await p.locator("main select").selectOption({ label: "Prueba par · kg c/u" });
+  await has("Volumen por sesión · 400 kg");
+  await click("Calendario");
+  await has("Series por tiempo · 30 s");
+  await btn("Ajustes");
+  const secondDownload = p.waitForEvent("download");
+  await click("Exportar JSON");
+  const secondPath = await (await secondDownload).path();
+  await p
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "copy.json",
+      mimeType: "application/json",
+      buffer: (await import("node:fs")).readFileSync(secondPath),
+    });
+  await Promise.all([p.waitForEvent("load"), click("Restaurar y reemplazar")]);
+  await p.locator(".recap").first().getByText("500", { exact: true }).waitFor();
+  await has("Tiempo bajo esfuerzo · 30 s");
+  console.log("Registro, pausa, respaldo y métricas de Excel OK");
 } finally {
   await browser.close();
   server.httpServer.close();
