@@ -355,6 +355,31 @@ function App({ apply }: { apply: () => void }) {
     E(move());
     M(change ? "Cambiar ejercicio" : "Agregar ejercicio");
   };
+  const [batch, setBatch] = useState<Row[]>([]);
+  function finishExercise() {
+    if (!s || !x || busy || x.skip || !batch.length) return;
+    const remaining = x.rows.filter((r) => !r.at && !r.warm);
+    if (remaining.length !== batch.length) return;
+    if (
+      batch.some(
+        (r) =>
+          !Number.isFinite(r.kg) ||
+          r.kg < 0 ||
+          r.kg > 9999 ||
+          !Number.isInteger(r.r) ||
+          r.r < 1 ||
+          r.r > 999,
+      )
+    )
+      return alert("Revisa el peso y las repeticiones de cada serie.");
+    const now = Date.now();
+    remaining.forEach((r, i) => Object.assign(r, batch[i], { at: now + i }));
+    x.rows = x.rows.filter((r) => r.at || !r.warm);
+    d.timer = 0;
+    setBatch([]);
+    M("");
+    save(s);
+  }
   function mark() {
     if (!s || !x || !current || busy) return;
     const { kg, r } = current;
@@ -594,6 +619,30 @@ function App({ apply }: { apply: () => void }) {
                       </sub>
                     )}
                     {d.notes[noteKey] && <p>{d.notes[noteKey]}</p>}
+                    {!x.skip && x.rows.some((r) => !r.at && !r.warm) ? (
+                      <button
+                        className="wide complete-action"
+                        disabled={busy}
+                        onClick={() => {
+                          setBatch(
+                            x.rows
+                              .filter((r) => !r.at && !r.warm)
+                              .map((r) => ({ ...r })),
+                          );
+                          M("Completar ejercicio");
+                        }}
+                      >
+                        <Check size={19} /> Hice el ejercicio
+                      </button>
+                    ) : (
+                      !next &&
+                      !x.skip &&
+                      effective(x).length > 0 && (
+                        <p className="accent" role="status">
+                          {busy ? "Guardando…" : "✓ Ejercicio completado"}
+                        </p>
+                      )
+                    )}
                     <div className="grid muted">
                       <span>Serie</span>
                       <span>kg</span>
@@ -785,6 +834,44 @@ function App({ apply }: { apply: () => void }) {
                 <X />
               </button>
             </header>
+            {modal === "Completar ejercicio" && x && (
+              <>
+                <h3>{x.name}</h3>
+                <p>
+                  Confirma las series pendientes. Puedes ajustar cada una. Para
+                  peso corporal sin lastre, deja 0 kg.
+                </p>
+                {effective(x).length > 0 && (
+                  <p>Las series ya guardadas se conservan.</p>
+                )}
+                {x.rows.some((r) => r.warm && !r.at) && (
+                  <p>Se omitirán los calentamientos pendientes.</p>
+                )}
+                <div className="batch">
+                  <small>Serie</small>
+                  <small>kg</small>
+                  <small>Reps</small>
+                  <small>RIR</small>
+                </div>
+                {batch.map((r, i) => (
+                  <div className="batch" key={i}>
+                    <span>{effective(x).length + i + 1}</span>
+                    {fields(r)}
+                  </div>
+                ))}
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={finishExercise}
+                >
+                  Confirmar {batch.length}{" "}
+                  {batch.length === 1 ? "serie" : "series"}
+                </button>
+                <button className="wide" onClick={() => M("")}>
+                  Cancelar
+                </button>
+              </>
+            )}
             {modal === "Entrenar otro día" &&
               schedule.map((a, i) => (a.list.length ? pick(a, i) : null))}
             {modal === "Pegar rutina" && (

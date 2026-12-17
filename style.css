@@ -733,3 +733,21 @@ article .wide[aria-current="step"] {
     gap: 5px;
   }
 }
+.work button.complete-action {
+  background: #ff995d13;
+  border-color: var(--ink-accent);
+  color: var(--ink-accent);
+  font-weight: 650;
+}
+.batch {
+  display: grid;
+  grid-template-columns: 0.7fr 1.2fr 1fr 1fr;
+  gap: 8px;
+  text-align: center;
+  align-items: center;
+}
+.batch input,
+.batch select {
+  text-align: center;
+  padding: 6px;
+}

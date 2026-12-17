@@ -163,6 +163,27 @@ try {
   await click("Corporal");
   await has("75 kg");
   console.log("Fase 3 OK");
+  await click("Rutina");
+  await click("Pegar rutina");
+  await paste("Flexiones 3x12");
+  await click("Guardar rutina");
+  await click("Hoy");
+  await click("Empezar entrenamiento");
+  await click("Hice el ejercicio");
+  await has("Confirmar 3 series");
+  await click("Cancelar");
+  await click("Registrar serie 1");
+  await click("Hice el ejercicio");
+  await p.locator("article").getByLabel("Repeticiones").last().fill("9");
+  await click("Confirmar 2 series");
+  await has("✓ Ejercicio completado");
+  await p.reload();
+  await has("✓ Ejercicio completado");
+  assert.deepEqual(
+    await p.locator(".grid:not(.muted) span:nth-child(3)").allTextContents(),
+    ["12", "12", "9"],
+  );
+  console.log("Flexiones OK");
 } finally {
   await browser.close();
   server.httpServer.close();
