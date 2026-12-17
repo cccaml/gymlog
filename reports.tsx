@@ -1,5 +1,6 @@
 import {
   units,
+  progression,
   totals,
   description,
   kgLabel,
@@ -192,6 +193,8 @@ const pos = z.number().nonnegative(),
   time = z.int().min(0),
   str = z.string();
 const base = z.object({
+  alternative: str.optional(),
+  progression: str.optional(),
   measure: z.enum(["reps", "side", "time"]).optional(),
   pair: z.boolean().optional(),
   initialKg: pos.max(9999).optional(),
@@ -242,6 +245,12 @@ const schema = z
     theme: z.enum(["dark", "light", "system"]).optional(),
     timer: z.int(),
     duration: z.int().nonnegative().optional(),
+    classifications: z
+      .record(
+        str,
+        str.refine((g) => groups.includes(g)),
+      )
+      .optional(),
     notes: z.record(str, str),
     body: z.record(z.iso.date(), pos.positive()),
     sessions: z.array(session),
@@ -635,8 +644,15 @@ export function Progress({ d, save }: { d: Data; save: () => void }) {
               </>
             )}
           </section>
+          {last && progression(last.x) && (
+            <section>
+              <h2>Tu progresión</h2>
+              <p>{progression(last.x)}</p>
+            </section>
+          )}
           {!timed &&
             last &&
+            !progression(last.x) &&
             last.s.end > 0 &&
             last.rows.length >= last.x.n &&
             last.rows.every(

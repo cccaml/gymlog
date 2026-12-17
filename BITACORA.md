@@ -19,3 +19,11 @@ Base cf21e499. Se verificaron los archivos de main, docs y GymLog-noche-1.zip an
 Pasaron npm run build, node import.test.js (privado), node excel.test.js, node measures.test.js y Playwright en Chromium y WebKit. La sesión sintética de prueba sumó 500 kg, 36 repeticiones y 30 segundos, también después de restaurar el JSON. Se probaron los dos temas, la reapertura offline y una pausa de 75 segundos. Falta validación física en iPhone.
 
 Siguiente mejora prevista: alternativas, notas de progresión y memoria de grupos musculares.
+
+## 3. Alternativas y memoria de grupos
+
+Base 46616cb9 verificada contra main, docs y GymLog-noche-2.zip. La alternativa y la nota de progresión se pueden editar incluso sin Excel. Cambiar a la alternativa requiere confirmar el objetivo y solo afecta a la sesión. Las series completadas se conservan y las pendientes se transfieren. La memoria de grupos se actualiza al guardar y se incluye en el respaldo.
+
+Pasaron npm run build, node import.test.js (privado), excel.test.js, measures.test.js, alternatives.test.js y test.js con Chromium y WebKit, modos claro y oscuro. Se probaron cancelación, cambio tras la primera serie, carga independiente, conservación de volumen, nota personalizada después de restaurar, memoria del grupo tras recargar y rutina original intacta. Falta prueba en iPhone físico.
+
+Siguiente mejora prevista: uso con una mano, reanudar la sesión en el último ejercicio seleccionado y restaurar respaldos previos.

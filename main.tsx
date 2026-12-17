@@ -1,5 +1,11 @@
 import {
   units,
+  alternative,
+  progression,
+  remember,
+  recall,
+  applyGroups,
+  replacement,
   label,
   kgLabel,
   description,
@@ -143,7 +149,7 @@ function Editor({ m, refresh }: { m: Move; refresh: () => void }) {
         onChange={(e) => {
           const t = move(e.target.value);
           m.name = e.target.value;
-          m.g = t.g;
+          m.g = recall(d, t.name) || t.g;
           refresh();
         }}
         onBlur={() => {
@@ -232,6 +238,37 @@ function Editor({ m, refresh }: { m: Move; refresh: () => void }) {
           Se usa si no hay series anteriores con las mismas unidades. Para peso
           corporal sin lastre, usa 0.
         </small>
+      </details>
+      <details className="guidance">
+        <summary>
+          Alternativa y progresión
+          {alternative(m) || progression(m) ? " · Configurada" : ""}
+        </summary>
+        <label>
+          Ejercicio alternativo
+          <input
+            list="catalog"
+            placeholder="Ejercicio de reemplazo"
+            value={m.alternative ?? m.source?.alternative ?? ""}
+            onChange={(e) => {
+              m.alternative = e.target.value;
+              refresh();
+            }}
+          />
+        </label>
+        <label>
+          Nota de progresión
+          <textarea
+            rows={2}
+            placeholder="Cuándo subir el peso o las repeticiones"
+            value={m.progression ?? m.source?.progression ?? ""}
+            onChange={(e) => {
+              m.progression = e.target.value;
+              refresh();
+            }}
+          />
+        </label>
+        <small>Tu nota sustituye la sugerencia automática en Progreso.</small>
       </details>
     </>
   );
@@ -444,6 +481,7 @@ function App({ apply }: { apply: () => void }) {
     if (document.querySelector("article .invalid")) return jump();
     if (!seen.length || issues.length)
       return alert("Revisa las líneas indicadas antes de guardar.");
+    for (const i of seen) for (const m of week[i].list) remember(d, m);
     d.plans = d.plans.filter((p) => p.from !== today);
     d.plans.push({ from: today, week });
     save();
@@ -777,6 +815,26 @@ function App({ apply }: { apply: () => void }) {
                           .join(" / ")}
                       </sub>
                     )}
+                    {progression(x) && (
+                      <details className="guidance">
+                        <summary>Tu progresión</summary>
+                        <p>{progression(x)}</p>
+                      </details>
+                    )}
+                    {alternative(x) &&
+                      !x.skip &&
+                      x.rows.some((r) => !r.at && !r.warm) && (
+                        <button
+                          className="wide swap"
+                          disabled={busy}
+                          onClick={() => {
+                            E(replacement(d, x));
+                            M("Usar alternativa");
+                          }}
+                        >
+                          Cambiar a {alternative(x)}
+                        </button>
+                      )}
                     {d.notes[noteKey] && <p>{d.notes[noteKey]}</p>}
                     {!x.skip && x.rows.some((r) => !r.at && !r.warm) ? (
                       <button
@@ -1087,6 +1145,7 @@ function App({ apply }: { apply: () => void }) {
                   className="primary"
                   onClick={() => {
                     const a = parse(raw, structuredClone(schedule));
+                    applyGroups(d, a);
                     U(a.issues);
                     S(a.seen);
                     W(a.week);
@@ -1338,8 +1397,19 @@ function App({ apply }: { apply: () => void }) {
               </>
             )}
             {s &&
-              ["Agregar ejercicio", "Cambiar ejercicio"].includes(modal) && (
+              [
+                "Agregar ejercicio",
+                "Cambiar ejercicio",
+                "Usar alternativa",
+              ].includes(modal) && (
                 <>
+                  {modal === "Usar alternativa" && (
+                    <p>
+                      Solo esta sesión. Conservas lo registrado y pasas las
+                      series pendientes al nuevo ejercicio. Verifica el peso, la
+                      medida y la pausa.
+                    </p>
+                  )}
                   <Editor m={edit} refresh={refresh} />
                   <button
                     className="primary"
@@ -1349,13 +1419,21 @@ function App({ apply }: { apply: () => void }) {
                           "Revisa el nombre, grupo, series, repeticiones y descanso.",
                         );
                       let i = s.items.length;
-                      if (modal === "Cambiar ejercicio" && x) {
+                      if (modal !== "Agregar ejercicio" && x) {
+                        if (
+                          modal === "Usar alternativa" &&
+                          norm(edit.name) === norm(x.name)
+                        )
+                          return alert("Selecciona un ejercicio diferente.");
                         i = idx;
                         if (x.rows.some((r) => r.at)) {
-                          x.skip = true;
+                          if (modal === "Usar alternativa") {
+                            x.rows = x.rows.filter((r) => r.at);
+                          } else x.skip = true;
                           i++;
                         } else s.items.splice(i, 1);
                       }
+                      remember(d, edit);
                       s.items.splice(i, 0, item(d, edit));
                       save(s);
                       select(i);

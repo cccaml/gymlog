@@ -35,6 +35,8 @@ export const norm = (s: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/\s+/g, " ");
 export type Move = {
+  alternative?: string;
+  progression?: string;
   measure?: "reps" | "side" | "time";
   pair?: boolean;
   initialKg?: number;
@@ -73,6 +75,7 @@ export type Session = {
   items: Item[];
 };
 export type Data = {
+  classifications?: Record<string, string>;
   v: 1;
   plans: { from: string; week: Day[] }[];
   sessions: Session[];
@@ -468,3 +471,55 @@ export const valid = (m: Move) =>
   m.n <= 50 &&
   m.sec >= 0 &&
   m.sec <= 3600;
+
+// Manual edits override imported text, including an intentional empty field.
+function hint(value?: string) {
+  const text = value?.trim() ?? "";
+  return /^(-|–|—|n\/a)$/i.test(text) ? "" : text;
+}
+export const alternative = (m: Move) =>
+  hint(m.alternative ?? m.source?.alternative);
+export const progression = (m: Move) =>
+  hint(m.progression ?? m.source?.progression);
+const groupKey = (name: string) => "_" + norm(move(name).name);
+export function remember(d: Data, m: Move) {
+  if (groups.includes(m.g) && m.name.trim())
+    (d.classifications ??= {})[groupKey(m.name)] = m.g;
+}
+export function recall(d: Data, name: string) {
+  const key = groupKey(name);
+  const learned = d.classifications?.[key];
+  if (learned && groups.includes(learned)) return learned;
+  for (let i = d.plans.length - 1; i >= 0; i--) {
+    for (const day of d.plans[i].week) {
+      const found = day.list.find((m) => groupKey(m.name) === key);
+      if (found) return found.g;
+    }
+  }
+  return "";
+}
+export function applyGroups(d: Data, parsed: ReturnType<typeof parse>) {
+  for (const i of parsed.seen)
+    for (const m of parsed.week[i].list) {
+      if (!m.source?.group.trim() || !m.g) m.g = recall(d, m.name) || m.g;
+    }
+}
+export function replacement(d: Data, x: Item): Move {
+  const alt = move(alternative(x));
+  const known = d.plans
+    .at(-1)
+    ?.week.flatMap((a) => a.list)
+    .find((m) => groupKey(m.name) === groupKey(alt.name));
+  // A different movement may use a different load or measurement.
+  return {
+    ...(known ?? alt),
+    g: recall(d, alt.name) || alt.g || x.g,
+    n: x.rows.filter((r) => !r.at && !r.warm).length,
+    ...(known
+      ? {}
+      : {
+          sec: x.sec,
+          ...(x.measure === "time" ? {} : { min: x.min, max: x.max }),
+        }),
+  };
+}

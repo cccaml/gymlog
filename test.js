@@ -248,13 +248,13 @@ try {
       "Medidas",
       "Pecho",
       "Prueba par",
-      "",
+      "Ejercicio auxiliar",
       "2",
       "8",
       "75 s",
       "12,5",
       "kg c/u",
-      "",
+      "Mantener el objetivo",
     ],
     [
       name,
@@ -317,23 +317,65 @@ try {
   assert.equal(await p.getByText(/1RM estimado/).count(), 0);
   await p.locator("main select").selectOption({ label: "Prueba par · kg c/u" });
   await has("Volumen por sesión · 400 kg");
+  await has("Mantener el objetivo");
+  assert.equal(await p.getByText("Próxima sesión").count(), 0);
   await click("Calendario");
   await has("Series por tiempo · 30 s");
   await btn("Ajustes");
   const secondDownload = p.waitForEvent("download");
   await click("Exportar JSON");
   const secondPath = await (await secondDownload).path();
-  await p
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "copy.json",
-      mimeType: "application/json",
-      buffer: (await import("node:fs")).readFileSync(secondPath),
-    });
+  await p.locator("input[type=file]").setInputFiles({
+    name: "copy.json",
+    mimeType: "application/json",
+    buffer: (await import("node:fs")).readFileSync(secondPath),
+  });
   await Promise.all([p.waitForEvent("load"), click("Restaurar y reemplazar")]);
   await p.locator(".recap").first().getByText("500", { exact: true }).waitFor();
   await has("Tiempo bajo esfuerzo · 30 s");
   console.log("Registro, pausa, respaldo y métricas de Excel OK");
+  await click("Hoy");
+  await click("Empezar entrenamiento");
+  await click("Tu progresión");
+  await has("Mantener el objetivo");
+  await click("Cambiar a Ejercicio auxiliar");
+  await btn("Cerrar");
+  await has("Registrar serie 1");
+  await click("Registrar serie 1");
+  await has("Registrar serie 2");
+  await click("Cambiar a Ejercicio auxiliar");
+  assert.equal(await p.getByLabel("n", { exact: true }).inputValue(), "1");
+  await p.getByLabel("Grupo", { exact: true }).selectOption("Espalda");
+  await click("Confirmar");
+  await p.locator(".work h2").getByText("Ejercicio auxiliar").waitFor();
+  assert.equal(await p.getByLabel("Peso", { exact: true }).inputValue(), "0");
+  await click("Hice el ejercicio");
+  await click("Confirmar 1 serie");
+  await has("✓ Ejercicio completado");
+  await click("Finalizar entrenamiento");
+  const latest = p.locator(".recap").first();
+  await latest.locator("summary").click();
+  await latest.locator(".row").filter({ hasText: "Prueba par" }).waitFor();
+  await latest
+    .locator(".row")
+    .filter({ hasText: "Ejercicio auxiliar" })
+    .waitFor();
+  await latest.getByText("200", { exact: true }).waitFor();
+  await p.reload();
+  await click("Rutina");
+  await click("Pegar rutina");
+  await paste("Ejercicio auxiliar 3x8");
+  assert.equal(
+    await p.getByLabel("Grupo", { exact: true }).inputValue(),
+    "Espalda",
+  );
+  await btn("Cerrar");
+  await click("Hoy");
+  await click("Empezar entrenamiento");
+  await has("Cambiar a Ejercicio auxiliar");
+  console.log(
+    "Alternativa parcial, cancelación, progresión y grupo guardado OK",
+  );
 } finally {
   await browser.close();
   server.httpServer.close();

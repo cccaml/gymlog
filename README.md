@@ -74,3 +74,11 @@ Dentro de cada ejercicio de Rutina, toca el resumen de unidades para editar la m
 - En segundos se escribe la duración realizada. El descanso se mide aparte. Progreso muestra la mejor serie y el tiempo acumulado sin calcular volumen ni 1RM para ese ejercicio.
 
 Los cambios de unidad aplican a las sesiones nuevas. Cada combinación de ejercicio y unidades tiene su propio historial de progreso.
+
+## Alternativas, progresión y memoria de grupos
+
+En Rutina abre un día y toca Alternativa y progresión en el ejercicio. Se pueden editar o vaciar los textos importados de Excel. En Hoy, toca Tu progresión para consultar la nota. También aparece en Progreso al seleccionar el ejercicio y reemplaza la recomendación automática para ese registro.
+
+Si la máquina está ocupada, toca Cambiar a… y revisa la alternativa antes de confirmar. Solo se pasan las series efectivas pendientes. El historial de carga de la alternativa tiene prioridad. Si no hay historial ni configuración de la alternativa, el peso inicial es cero. Verifica especialmente la medida y la carga al cambiar de equipo. La rutina habitual no se modifica.
+
+Los grupos guardados se recuerdan en el dispositivo y viajan en el respaldo JSON. Un grupo válido escrito en Excel tiene prioridad. Si falta, se usa la clasificación recordada antes de recurrir a la detección automática del texto simple.
