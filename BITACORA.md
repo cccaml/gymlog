@@ -41,3 +41,9 @@ Siguiente paso previsto para la fase 5 — comprobar la actualización desde una
 Base e7d686ef. Programación por fecha local con dosificación opcional, aplazamiento reversible, calendario, sesiones y respaldo. Las metas orientativas dejan el registro bajo control del usuario.
 
 Pasaron la compilación, importación privada, Excel, medidas, alternativas, cycle.test.js y test.js en Chromium y WebKit. Comprobados 84 días simulados, cambio de año, ambos temas, ciclo de ocho posiciones, fecha futura, aplazar y deshacer, reabrir offline y restaurar JSON. Pendiente iPhone físico.
+
+## Importación desde el teléfono · 18 de diciembre de 2026
+
+Reproducidos los errores de día en una versión semanal anterior. Se reconoce el ciclo a partir de las celdas leídas, incluso con comillas, acentos descompuestos o espacios especiales. La pantalla permite abrir TXT o TSV y revisar el texto. La nueva caché se activa tras descargar todos los recursos sin recargar sesiones abiertas.
+
+Pasaron compilación, pruebas de importación, Excel, medidas, alternativas, ciclo y Playwright en Chromium y WebKit. Se verificaron actualización desde la versión semanal, lectura de archivo, restauración y recarga sin conexión. Falta confirmar en iPhone físico.

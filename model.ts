@@ -189,8 +189,17 @@ function range(value: string, limit: number, lower = 1) {
     high = +(m[2] ?? m[1]);
   if (low >= lower && high >= low && high <= limit) return { low, high };
 }
-function sheet(raw: string, week: Day[], names = days) {
-  const { rows, quoted } = readCells(raw);
+function slotName(v: string) {
+  const match = norm(v.replace(/[\u200b-\u200d\u2060\ufeff]/g, "")).match(
+    /^dia\s*([1-8])$/,
+  );
+  return match ? slots[Number(match[1]) - 1] : v;
+}
+function sheet(
+  { rows, quoted }: ReturnType<typeof readCells>,
+  week: Day[],
+  names = days,
+) {
   const issues: string[] = [],
     seen = new Set<number>();
   const result = () => ({ week, issues, seen: [...seen] });
@@ -233,7 +242,11 @@ function sheet(raw: string, week: Day[], names = days) {
     ] = c;
     const i = names.findIndex((d) => norm(d) === norm(day));
     if (i < 0) {
-      fail("Escribe el día completo.");
+      fail(
+        names === slots
+          ? "Usa Día 1 a Día 8 en la primera columna."
+          : "Escribe el día completo.",
+      );
       continue;
     }
     const off = norm(title) === "descanso";
@@ -331,17 +344,21 @@ function sheet(raw: string, week: Day[], names = days) {
 }
 export function parse(raw: string, week: Day[]) {
   raw = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-  if (/^d[ií]a [1-8]\t/im.test(raw)) {
-    const a = sheet(raw, slots.map(blank), slots);
-    if (a.seen.length !== 8)
-      a.issues.push("Incluye los ocho días, también los descansos.");
-    a.seen.sort((a, b) => a - b);
-    return a;
+  if (raw.includes("\t")) {
+    const cells = readCells(raw);
+    if (cells.rows.some((row) => row.length >= 3)) {
+      for (const row of cells.rows) row[0] = slotName(row[0]);
+      if (cells.rows.some((row) => slots.includes(row[0]))) {
+        const a = sheet(cells, slots.map(blank), slots);
+        if (a.seen.length !== 8)
+          a.issues.push("Incluye los ocho días, también los descansos.");
+        a.seen.sort((a, b) => a - b);
+        return a;
+      }
+      return sheet(cells, week.length === 8 ? days.map(blank) : week);
+    }
   }
   if (week.length === 8) week = days.map(blank);
-  if (raw.split("\n").some((line) => line.split("\t").length >= 3))
-    return sheet(raw, week);
-
   let i = -1;
   const seen = new Set<number>(),
     issues: string[] = [];

@@ -100,7 +100,9 @@ boot().catch(() =>
   alert("No se pudo abrir IndexedDB. Revisa el almacenamiento y recarga."),
 );
 if (import.meta.env.PROD && navigator.serviceWorker)
-  navigator.serviceWorker.register("./sw.js");
+  navigator.serviceWorker
+    .register("./sw.js", { updateViaCache: "none" })
+    .catch(() => {});
 function Num({
   value,
   set,
@@ -1235,8 +1237,32 @@ function App({ apply }: { apply: () => void }) {
                     Conserva las columnas vacías.
                   </p>
                 </details>
+                <input
+                  type="file"
+                  hidden
+                  id="routine-file"
+                  accept=".txt,.tsv,text/plain,text/tab-separated-values"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    try {
+                      R(await file.text());
+                    } catch {
+                      alert("No se pudo leer el archivo. Prueba con un TXT.");
+                    }
+                  }}
+                />
+                <button
+                  className="wide"
+                  onClick={() =>
+                    document.getElementById("routine-file")?.click()
+                  }
+                >
+                  Abrir rutina TXT
+                </button>
                 <textarea
-                  rows={10}
+                  rows={8}
                   placeholder={
                     "Lunes - Empuje\nPress banca 4x8\nFondos 3x10\nMartes - Descanso"
                   }
@@ -1465,7 +1491,7 @@ function App({ apply }: { apply: () => void }) {
                   );
                 })}
                 <button
-                  className="primary"
+                  className={!seen.length || issues.length ? "wide" : "primary"}
                   disabled={!seen.length || !!issues.length}
                   onClick={commit}
                 >

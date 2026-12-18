@@ -78,3 +78,21 @@ rows[0].rir = "0";
 assert.match(targetHint(x, last, "Base"), /Repite/);
 assert.match(targetHint(x, last, "Descarga"), /Descarga/);
 console.log("Ciclo, descansos, aplazamiento, fases y progresión OK");
+
+for (const label of [
+  '"Día 1"',
+  " Día  1 ",
+  "Día\u00a01",
+  "Di\u0301a 1",
+  "\u200bDía 1",
+  "Dia1",
+]) {
+  const pasted = table.replace(
+    /^Día ([1-8])\t/gm,
+    (_, digit) => label.replace("1", digit) + "\t",
+  );
+  const parsed = parse(pasted, days.map(blank));
+  assert.deepEqual(parsed.issues, []);
+  assert.deepEqual(parsed.week, week);
+}
+console.log("Variantes del portapapeles OK");
