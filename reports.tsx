@@ -52,6 +52,7 @@ export function Calendar({ d }: { d: Data }) {
     { length: end.getDate() },
     (_, i) => prefix + "-" + String(i + 1).padStart(2, "0"),
   );
+  const selectedDay = chosen ? scheduled(d, chosen) : undefined;
   const state = (a: string) => {
     if (sessions.some((s) => s.day === a)) return "Entrenado";
     const day = scheduled(d, a);
@@ -120,6 +121,17 @@ export function Calendar({ d }: { d: Data }) {
           <h2>
             {local(chosen).getDate()} · {state(chosen)}
           </h2>
+          {selectedDay && selectedDay.list.length > 0 && (
+            <div>
+              <small>Sesión programada</small>
+              <h3>{selectedDay.title || selectedDay.list[0].name}</h3>
+              <p>
+                {selectedDay.list.length} ejercicios ·{" "}
+                {selectedDay.list.reduce((v, m) => v + m.n, 0)} series
+              </p>
+            </div>
+          )}
+          {state(chosen) === "Entrenado" && <small>Registro del día</small>}
           {sessions
             .filter((a) => a.day === chosen)
             .map((a) => (

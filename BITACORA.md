@@ -47,3 +47,9 @@ Pasaron la compilación, importación privada, Excel, medidas, alternativas, cyc
 Reproducidos los errores de día en una versión semanal anterior. Se reconoce el ciclo a partir de las celdas leídas, incluso con comillas, acentos descompuestos o espacios especiales. La pantalla permite abrir TXT o TSV y revisar el texto. La nueva caché se activa tras descargar todos los recursos sin recargar sesiones abiertas.
 
 Pasaron compilación, pruebas de importación, Excel, medidas, alternativas, ciclo y Playwright en Chromium y WebKit. Se verificaron actualización desde la versión semanal, lectura de archivo, restauración y recarga sin conexión. Falta confirmar en iPhone físico.
+
+## Fecha del ciclo y registro del día · 18 de diciembre de 2026
+
+Rutina permite cambiar el día 1 sin reimportar. La primera vuelta comienza en la fecha elegida y se reinician los aplazamientos. Hoy separa las sesiones distintas ya guardadas. Calendario muestra el plan de la fecha seleccionada y los registros por separado.
+
+Compilación y pruebas de importación, Excel, unidades, ciclo y alternativas correctas. test.js y date.test.js pasaron en Chromium y WebKit a 402 × 874, con verificación de ambos temas, calendario, persistencia tras recargar y conservación del registro anterior. Pendiente validación en dispositivo físico.

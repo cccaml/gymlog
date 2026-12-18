@@ -407,6 +407,7 @@ function App({ apply }: { apply: () => void }) {
     [draft, F] = useState<Row | null>(null),
     [busy, B] = useState(false),
     [issues, U] = useState<string[]>([]),
+    [newStart, setNewStart] = useState(""),
     [draftCycle, setCycle] = useState<Cycle>(),
     [seen, S] = useState<number[]>([]);
   const today = date(),
@@ -420,7 +421,20 @@ function App({ apply }: { apply: () => void }) {
     s = d.sessions.findLast((q) => !q.end),
     x = s?.items[idx],
     next = x?.rows.find((r) => !r.at),
-    current = draft ?? next;
+    current = draft ?? next,
+    savedToday = d.sessions
+      .filter((a) => a.day === today && a.end && count(a))
+      .reverse();
+  const prettyDate = (v: string) =>
+    local(v).toLocaleDateString("es-CO", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    });
+  function editStart() {
+    setNewStart(cycle && cycle.start >= today ? cycle.start : today);
+    M("Cambiar fecha de inicio");
+  }
   useEffect(() => {
     const t = setInterval(refresh, 15000);
     return () => clearInterval(t);
@@ -712,7 +726,7 @@ function App({ apply }: { apply: () => void }) {
           {cycle && turn && !s && (
             <p className="accent">
               {turn.elapsed < 0
-                ? "Inicio · " + cycle.start
+                ? "Inicio · " + prettyDate(cycle.start)
                 : turn.paused
                   ? "Aplazado · Mañana toca " + title(schedule[wd])
                   : "Día " +
@@ -729,9 +743,27 @@ function App({ apply }: { apply: () => void }) {
           </h1>
           {!s ? (
             <>
-              {d.sessions
-                .filter((a) => a.day === today && a.end && count(a))
-                .reverse()
+              {cycle && turn && turn.elapsed < 0 && (
+                <section>
+                  <small>Primera sesión · {prettyDate(cycle.start)}</small>
+                  <h2>{title(schedule[0])}</h2>
+                  <p>
+                    {schedule[0].list.length} ejercicios ·{" "}
+                    {scaled(schedule[0], turn.phase).list.reduce(
+                      (v, m) => v + m.n,
+                      0,
+                    )}{" "}
+                    series
+                  </p>
+                  <button className="wide" onClick={editStart}>
+                    Cambiar fecha de inicio
+                  </button>
+                </section>
+              )}
+              {savedToday
+                .filter(
+                  (a) => !cycle || (day.list.length && a.title === title(day)),
+                )
                 .map((a) => (
                   <Recap key={a.start} session={a} />
                 ))}
@@ -824,6 +856,19 @@ function App({ apply }: { apply: () => void }) {
               >
                 Entrenamiento libre
               </button>
+              {cycle &&
+                savedToday.some(
+                  (a) => !day.list.length || a.title !== title(day),
+                ) && (
+                  <details className="guidance">
+                    <summary>Otros entrenamientos guardados hoy</summary>
+                    {savedToday
+                      .filter((a) => !day.list.length || a.title !== title(day))
+                      .map((a) => (
+                        <Recap key={a.start} session={a} />
+                      ))}
+                  </details>
+                )}
             </>
           ) : (
             <>
@@ -1146,9 +1191,14 @@ function App({ apply }: { apply: () => void }) {
           </p>
           {cycle && turn && (
             <p>
-              Ciclo de 8 días · Desde {cycle.start} · Series base
+              Ciclo de 8 días · Desde el {prettyDate(cycle.start)} · Series base
               {cycle.phases ? " · Inicio y descarga automáticos" : ""}
             </p>
+          )}
+          {cycle && (
+            <button className="wide" disabled={busy} onClick={editStart}>
+              Cambiar fecha de inicio
+            </button>
           )}
           {schedule.map(pick)}
           <button className="primary" onClick={() => M("Pegar rutina")}>
@@ -1187,6 +1237,56 @@ function App({ apply }: { apply: () => void }) {
                 <X />
               </button>
             </header>
+            {modal === "Cambiar fecha de inicio" && cycle && (
+              <>
+                <p>El día 1 actual es el {prettyDate(cycle.start)}.</p>
+                <label>
+                  Nueva fecha del día 1
+                  <input
+                    type="date"
+                    min={today}
+                    value={newStart}
+                    onChange={(e) => setNewStart(e.target.value)}
+                  />
+                </label>
+                {newStart && newStart >= today && (
+                  <section>
+                    <small>{prettyDate(newStart)} · Día 1</small>
+                    <h3>{title(schedule[0])}</h3>
+                    <p>
+                      Los entrenamientos registrados se conservan. El ciclo
+                      vuelve a la primera vuelta y se reinician los
+                      aplazamientos.
+                    </p>
+                    {newStart > today && (
+                      <p>Hasta esa fecha no habrá sesiones programadas.</p>
+                    )}
+                  </section>
+                )}
+                {s && <p>Tu sesión abierta seguirá en curso.</p>}
+                <button
+                  className="primary"
+                  disabled={
+                    busy ||
+                    !newStart ||
+                    newStart < today ||
+                    newStart === cycle.start
+                  }
+                  onClick={() => {
+                    d.plans = d.plans.filter((p) => p.from !== today);
+                    d.plans.push({
+                      from: today,
+                      week: schedule,
+                      cycle: { ...cycle, start: newStart, delays: [] },
+                    });
+                    save();
+                    go(0);
+                  }}
+                >
+                  Guardar fecha
+                </button>
+              </>
+            )}
             {modal === "Completar ejercicio" && x && (
               <>
                 <h3>{x.name}</h3>
@@ -1305,6 +1405,12 @@ function App({ apply }: { apply: () => void }) {
                 {modal === "Revisar rutina" && draftCycle && (
                   <section>
                     <h3>Ciclo de 8 días</h3>
+                    {draftCycle.start && (
+                      <p className="accent">
+                        Día 1 · {prettyDate(draftCycle.start)}
+                        {draftCycle.start === today ? " (hoy)" : ""}
+                      </p>
+                    )}
                     <label>
                       Fecha del día 1
                       <input
