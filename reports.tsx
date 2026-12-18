@@ -32,16 +32,25 @@ const month = (delta: number) => {
 };
 const volume = (s: Session) =>
   s.items.reduce((v, x) => v + totals(x).volume, 0);
-export function Calendar({ d }: { d: Data }) {
+export function Calendar({
+  d,
+  busy,
+  toggleTrial,
+}: {
+  d: Data;
+  busy: boolean;
+  toggleTrial: (log: Session) => void;
+}) {
   const [offset, O] = useState(0),
     [chosen, C] = useState(date());
   const start = month(offset),
     end = month(offset + 1);
   end.setDate(0);
   const prefix = date(start).slice(0, 7);
-  const sessions = d.sessions.filter(
+  const records = d.sessions.filter(
     (a) => a.day.startsWith(prefix) && count(a),
   );
+  const sessions = records.filter((a) => !a.trial);
   const seconds = sessions
     .flatMap((a) => a.items)
     .reduce((n, x) => n + totals(x).seconds, 0);
@@ -132,17 +141,41 @@ export function Calendar({ d }: { d: Data }) {
             </div>
           )}
           {state(chosen) === "Entrenado" && <small>Registro del día</small>}
-          {sessions
+          {records
             .filter((a) => a.day === chosen)
             .map((a) => (
               <div key={a.start}>
                 <h3>{a.title}</h3>
+                {a.trial && (
+                  <p className="accent">
+                    Prueba · Excluida de estadísticas, récords y sugerencias.
+                  </p>
+                )}
                 <p>
                   {a.end
                     ? Math.round((a.end - a.start) / 60000) + " min"
                     : "En curso"}{" "}
                   · {fmt(volume(a))} kg
                 </p>
+                {!!a.end && (
+                  <button
+                    className="wide"
+                    disabled={busy}
+                    onClick={() => {
+                      if (
+                        a.trial ||
+                        confirm(
+                          "¿Marcar «" +
+                            a.title +
+                            "» como prueba? Se conservará en el calendario y podrás volver a incluirla en tus estadísticas.",
+                        )
+                      )
+                        toggleTrial(a);
+                    }}
+                  >
+                    {a.trial ? "Volver a contar sesión" : "Marcar como prueba"}
+                  </button>
+                )}
                 {a.items.map((x, i) => (
                   <div className="row" key={i}>
                     {x.name}
@@ -166,7 +199,8 @@ export function Calendar({ d }: { d: Data }) {
       <h2>Resumen mensual</h2>
       {seconds > 0 && <p>Series por tiempo · {fmt(seconds)} s</p>}
       <p>
-        {trained} días entrenados · {lost} perdidos ·{" "}
+        {trained} {trained === 1 ? "día entrenado" : "días entrenados"} · {lost}{" "}
+        {lost === 1 ? "perdido" : "perdidos"} ·{" "}
         {fmt(sessions.reduce((v, a) => v + volume(a), 0))} kg
       </p>
       <p>
@@ -240,6 +274,7 @@ const day = z
   .object({ title: str, rest: z.boolean(), list: z.array(base.refine(valid)) })
   .refine((a) => !a.rest || !a.list.length);
 const session = z.object({
+  trial: z.boolean().optional(),
   cursor: z.int().nonnegative().optional(),
   title: str,
   day: z.iso.date(),
@@ -449,7 +484,7 @@ function Chart({
 const maxKg = (rows: Row[]) => Math.max(0, ...rows.map((r) => r.kg));
 export function Progress({ d, save }: { d: Data; save: () => void }) {
   const variants = new Map<string, Item>();
-  for (const a of d.sessions)
+  for (const a of d.sessions.filter((s) => !s.trial))
     for (const x of a.items)
       if (effective(x).length)
         variants.set(JSON.stringify([x.name, units(x).measure, !!x.pair]), x);

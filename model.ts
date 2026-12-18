@@ -68,6 +68,7 @@ export type Row = {
 };
 export type Item = Move & { rows: Row[]; skip: boolean };
 export type Session = {
+  trial?: boolean;
   cursor?: number;
   day: string;
   title: string;
@@ -409,7 +410,7 @@ export const count = (s: Session) =>
   s.items.flatMap((x) => x.rows).filter((r) => r.at).length;
 export function history(d: Data, name: string, before = Infinity) {
   return d.sessions
-    .filter((s) => s.start < before)
+    .filter((s) => !s.trial && s.start < before)
     .flatMap((s) =>
       s.items
         .filter((x) => norm(x.name) === norm(name) && effective(x).length)

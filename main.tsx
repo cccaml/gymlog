@@ -423,7 +423,7 @@ function App({ apply }: { apply: () => void }) {
     next = x?.rows.find((r) => !r.at),
     current = draft ?? next,
     savedToday = d.sessions
-      .filter((a) => a.day === today && a.end && count(a))
+      .filter((a) => !a.trial && a.day === today && a.end && count(a))
       .reverse();
   const prettyDate = (v: string) =>
     local(v).toLocaleDateString("es-CO", {
@@ -803,7 +803,9 @@ function App({ apply }: { apply: () => void }) {
                 turn &&
                 turn.elapsed >= 0 &&
                 (turn.paused || day.list.length > 0) &&
-                !d.sessions.some((log) => log.day === today && count(log)) && (
+                !d.sessions.some(
+                  (log) => !log.trial && log.day === today && count(log),
+                ) && (
                   <button
                     className="wide"
                     disabled={busy}
@@ -1206,7 +1208,17 @@ function App({ apply }: { apply: () => void }) {
           </button>
         </>
       )}
-      {tab === 2 && <Calendar d={d} />}
+      {tab === 2 && (
+        <Calendar
+          d={d}
+          busy={busy}
+          toggleTrial={(log) => {
+            if (busy || !log.end) return;
+            log.trial = !log.trial;
+            save(log);
+          }}
+        />
+      )}
       {tab === 3 && <Progress d={d} save={() => save()} />}
       <nav>
         {[House, Dumbbell, CalendarDays, TrendingUp].map((Icon, i) => (

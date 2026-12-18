@@ -53,3 +53,9 @@ Pasaron compilación, pruebas de importación, Excel, medidas, alternativas, cic
 Rutina permite cambiar el día 1 sin reimportar. La primera vuelta comienza en la fecha elegida y se reinician los aplazamientos. Hoy separa las sesiones distintas ya guardadas. Calendario muestra el plan de la fecha seleccionada y los registros por separado.
 
 Compilación y pruebas de importación, Excel, unidades, ciclo y alternativas correctas. test.js y date.test.js pasaron en Chromium y WebKit a 402 × 874, con verificación de ambos temas, calendario, persistencia tras recargar y conservación del registro anterior. Pendiente validación en dispositivo físico.
+
+## Sesiones de prueba · 18 de diciembre de 2026
+
+Calendario permite excluir una sesión terminada sin borrarla. Se puede volver a contar desde la misma fecha. Las pruebas siguen en el respaldo, fuera del cálculo de volumen, grupos, cumplimiento, marcas, precarga y sugerencias.
+
+Pasaron compilación, importación, ciclo, Excel, medidas, alternativas, precarga y pruebas de interfaz en Chromium y WebKit. Se comprobó exclusión, recarga y reversión en date.test.js. Falta comprobar en iPhone físico.

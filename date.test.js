@@ -38,6 +38,7 @@ try {
   };
   await loadPlan("Viernes - Anterior\nFlexiones 2x10");
   await click("Empezar entrenamiento");
+  await p.getByLabel("Peso", { exact: true }).fill("40");
   await click("Registrar serie 1");
   await saved();
   await click("Finalizar entrenamiento");
@@ -68,6 +69,20 @@ try {
   await has("Nuevo 1");
   await has("Otros entrenamientos guardados hoy");
   assert.equal(await p.locator(".recap").isVisible(), false);
+  await click("Calendario");
+  await has("1 día entrenado · 0 perdidos · 400 kg");
+  await click("Marcar como prueba");
+  await saved();
+  await has("0 días entrenados · 0 perdidos · 0 kg");
+  await has("0 series efectivas · sin calentamientos");
+  await has("Cumplimiento · Sin días evaluables");
+  await p.reload();
+  await has("Empezar entrenamiento");
+  assert.equal(await p.locator(".recap").count(), 0);
+  await click("Calendario");
+  await click("Volver a contar sesión");
+  await saved();
+  await has("1 día entrenado · 0 perdidos · 400 kg");
   await click("Rutina");
   await click("Cambiar fecha de inicio");
   await p.locator("input[type=date]").fill("2026-12-21");
