@@ -71,3 +71,9 @@ Pasaron compilación, importación, Excel, ciclo, medidas, alternativas, test.js
 Ajustes muestra la versión y permite buscar actualizaciones. Al volver al primer plano se comprueba si hay una versión descargada. Se aplica por decisión del usuario, con aviso durante un entrenamiento. IndexedDB y el formato de respaldo permanecen intactos.
 
 Pasaron compilación, importación, Excel, ciclo, medidas, alternativas y test.js. En Chromium y WebKit se pasó de la compilación anterior a la nueva y se simuló otra actualización con una sesión abierta. Se verificaron cancelación, aplicación y reanudación sin conexión con la rutina y la primera serie conservadas. Falta comprobar el comportamiento de la app instalada en un iPhone físico.
+
+## Informe de progreso · 18 de diciembre de 2026
+
+Progreso permite revisar ventanas móviles de siete u ocho días, navegar a periodos anteriores y copiar un informe para consulta. Incluye gráfica de series, volumen, RIR y la última referencia compatible por ejercicio. Solo usa sesiones finalizadas y series efectivas. La copia excluye notas privadas, peso corporal y sesiones de prueba.
+
+Pasaron compilación, importación, Excel, ciclo, medidas, alternativas, review-data.test.js y Playwright en Chromium y WebKit (test.js, review.test.js, update.test.js). Se comprobó persistencia al actualizar, lectura sin red, ambos temas, copia o selección manual y comparación entre años. Pendiente iPhone físico.

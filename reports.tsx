@@ -1,3 +1,4 @@
+import { ReviewPanel } from "./ReviewPanel";
 import {
   units,
   progression,
@@ -550,6 +551,7 @@ export function Progress({ d, save }: { d: Data; save: () => void }) {
   return (
     <>
       <h1>Progreso</h1>
+      <ReviewPanel d={d} />
       <div className="line">
         {[
           timed ? "Mejor serie" : "Peso máx.",
