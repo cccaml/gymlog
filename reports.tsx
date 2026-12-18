@@ -1,3 +1,4 @@
+import { CopyName } from "./CopyName";
 import { ReviewPanel } from "./ReviewPanel";
 import {
   units,
@@ -181,7 +182,10 @@ export function Calendar({
                 )}
                 {a.items.map((x, i) => (
                   <div className="row" key={i}>
-                    {x.name}
+                    <div className="between">
+                      {x.name}
+                      <CopyName name={x.name} />
+                    </div>
                     <sub>
                       {x.rows
                         .filter((r) => r.at)

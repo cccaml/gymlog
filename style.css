@@ -849,3 +849,72 @@ article[aria-label="Informe de progreso"] section h3 {
 article[aria-label="Informe de progreso"] .between button {
   min-width: 44px;
 }
+.copy-name {
+  position: relative;
+  flex: none;
+  width: 44px;
+  color: var(--ink-accent);
+}
+.copy-name span:not(:empty) {
+  position: absolute;
+  right: 0;
+  bottom: 90%;
+  background: var(--accent);
+  color: #1a1210;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 13px;
+  z-index: 1;
+}
+.launch-row {
+  gap: 4px;
+  padding: 4px 0;
+}
+.launch-row .launch {
+  padding: 6px 0;
+  gap: 6px;
+}
+.launch-row .launch small {
+  flex-shrink: 1;
+  min-width: 31%;
+  text-align: right;
+}
+.upcoming summary {
+  cursor: pointer;
+  min-height: 46px;
+}
+.upcoming b {
+  display: block;
+  margin-top: 4px;
+}
+.upcoming summary::marker {
+  color: var(--ink-accent);
+}
+.upcoming-off {
+  color: var(--sub);
+}
+main > .rest {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 2;
+  padding: 4px 12px 8px;
+  box-shadow: 0 5px 16px #0002;
+}
+.rest .line {
+  margin: 2px 0 0;
+}
+.rest .between {
+  gap: 7px;
+}
+.rest strong {
+  font-variant-numeric: tabular-nums;
+  font-size: 23px;
+}
+.rest .between button {
+  padding: 0 4px;
+}
+@media (max-width: 365px) {
+  .rest strong i {
+    display: none;
+  }
+}

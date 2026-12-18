@@ -77,3 +77,9 @@ Pasaron compilación, importación, Excel, ciclo, medidas, alternativas y test.j
 Progreso permite revisar ventanas móviles de siete u ocho días, navegar a periodos anteriores y copiar un informe para consulta. Incluye gráfica de series, volumen, RIR y la última referencia compatible por ejercicio. Solo usa sesiones finalizadas y series efectivas. La copia excluye notas privadas, peso corporal y sesiones de prueba.
 
 Pasaron compilación, importación, Excel, ciclo, medidas, alternativas, review-data.test.js y Playwright en Chromium y WebKit (test.js, review.test.js, update.test.js). Se comprobó persistencia al actualizar, lectura sin red, ambos temas, copia o selección manual y comparación entre años. Pendiente iPhone físico.
+
+## Hoy durante y después del entrenamiento · 18 de diciembre de 2026
+
+Al finalizar la sesión prevista, Hoy muestra tres días del calendario, con descansos y ejercicios desplegables. Ver plan de hoy recupera la plantilla. Se puede copiar el nombre desde la lista, el ejercicio activo, el resumen, los próximos días y el historial. El descanso queda arriba entre pestañas y permite repetir al terminar. Se reutiliza la hora de fin local sin alarmas externas ni cambios de almacenamiento.
+
+Pasaron build, importación, Excel, medidas, alternativas, ciclo y datos de progreso. Chromium y WebKit pasaron test.js, flow.test.js y update.test.js con recarga offline y conservación de datos. Se probaron ambos temas y sistema. Chromium también pasó corrección, fecha e informe. La prueba de copia de nombre simula el portapapeles. Pendiente la verificación en iPhone físico.

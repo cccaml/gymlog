@@ -1,3 +1,4 @@
+import { CopyName } from "./CopyName";
 import { Updates, useUpdates } from "./updates";
 import {
   units,
@@ -289,7 +290,12 @@ function Timer({ refresh }: { refresh: () => void }) {
   const [, tick] = useState(0);
   useEffect(() => {
     const t = setInterval(() => tick(Date.now()), 500);
-    return () => clearInterval(t);
+    const sync = () => tick(Date.now());
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, []);
   const seconds =
     d.timer < 0
@@ -319,20 +325,28 @@ function Timer({ refresh }: { refresh: () => void }) {
         </strong>
         <button
           onClick={() =>
-            change(d.timer < 0 ? Date.now() + seconds * 1000 : -seconds)
+            change(
+              !seconds
+                ? Date.now() + (d.duration || 90) * 1000
+                : d.timer < 0
+                  ? Date.now() + seconds * 1000
+                  : -seconds,
+            )
           }
         >
-          {seconds ? (d.timer < 0 ? "Seguir" : "Pausar") : "Listo"}
+          {seconds ? (d.timer < 0 ? "Seguir" : "Pausar") : "Repetir"}
         </button>
       </div>
       <div className="line">
-        <button onClick={() => change(0)}>Saltar</button>
+        <button onClick={() => change(0)}>
+          {seconds ? "Saltar" : "Cerrar"}
+        </button>
         {[-15, 15].map((n) => (
           <button
             key={n}
             onClick={() =>
               change(
-                d.timer < 0
+                d.timer < 0 && seconds + n > 0
                   ? -Math.max(0, seconds + n)
                   : Date.now() + Math.max(0, seconds + n) * 1000,
               )
@@ -379,7 +393,10 @@ function Recap({ session }: { session: Session }) {
         <summary>Ver ejercicios</summary>
         {session.items.map((y, i) => (
           <div className="row" key={i}>
-            {y.name}
+            <div className="between">
+              {y.name}
+              <CopyName name={y.name} />
+            </div>
             <sub>
               {effective(y)
                 .map((r) => description(y, r))
@@ -641,6 +658,11 @@ function App({ apply }: { apply: () => void }) {
   }
   const title = (a: Day) =>
     a.rest ? "Descanso" : a.title || a.list[0]?.name || "Sin programar";
+  const [shownPlan, showPlan] = useState<number>();
+  const matchesToday = (a: Session) =>
+    day.list.length > 0 && a.title === (day.title || names[wd]);
+  const finishedAt = savedToday.find(matchesToday)?.end;
+  const doneToday = !!finishedAt;
   const pick = (a: Day, i: number) => (
     <button
       key={i}
@@ -751,6 +773,7 @@ function App({ apply }: { apply: () => void }) {
           <Settings />
         </button>
       </header>
+      {s && !!d.timer && <Timer refresh={() => save(s)} />}
       {tab === 0 &&
         !s &&
         Date.now() -
@@ -812,39 +835,115 @@ function App({ apply }: { apply: () => void }) {
                 </section>
               )}
               {savedToday
-                .filter(
-                  (a) => !cycle || (day.list.length && a.title === title(day)),
-                )
+                .filter((a) => !cycle || matchesToday(a))
                 .map((a) => (
                   <Recap key={a.start} session={a} />
                 ))}
               {!!day.list.length && (
                 <>
-                  <p>
-                    {day.list.length} ejercicios ·{" "}
-                    {day.list.reduce((v, m) => v + m.n, 0)} series
-                  </p>
-                  <section>
-                    {day.list.map((m, i) => (
-                      <button
-                        key={i}
-                        className="between row launch"
-                        onClick={() => {
-                          if (confirm("¿Empezar la sesión por " + m.name + "?"))
-                            start(day, names[wd], i);
-                        }}
-                      >
-                        {m.name}
-                        <small>
-                          {m.n} × {m.min}
-                          {m.max !== m.min ? "–" + m.max : ""} {label(m)}
-                        </small>
-                      </button>
-                    ))}
-                  </section>
+                  {doneToday ? (
+                    <section className="upcoming">
+                      <h2>Próximos días</h2>
+                      {[1, 2, 3].map((n) => {
+                        const t = local(today);
+                        t.setDate(t.getDate() + n);
+                        const future = scheduled(d, date(t));
+                        const heading = (
+                          <>
+                            <small>
+                              {n === 1 ? "Mañana · " : ""}
+                              {t.toLocaleDateString("es-CO", {
+                                weekday: "short",
+                                day: "numeric",
+                                month: "short",
+                              })}
+                            </small>
+                            <b>{title(future)}</b>
+                          </>
+                        );
+                        return future.list.length ? (
+                          <details key={n} className="row">
+                            <summary>{heading}</summary>
+                            {future.list.map((m, i) => (
+                              <div key={i} className="between row">
+                                <div>
+                                  {m.name}
+                                  <sub>
+                                    {m.n} × {m.min}
+                                    {m.max !== m.min ? "–" + m.max : ""}{" "}
+                                    {label(m)}
+                                  </sub>
+                                </div>
+                                <CopyName name={m.name} />
+                              </div>
+                            ))}
+                          </details>
+                        ) : (
+                          <div className="row upcoming-off" key={n}>
+                            {heading}
+                          </div>
+                        );
+                      })}
+                    </section>
+                  ) : null}
+                  {doneToday && (
+                    <button
+                      className="wide"
+                      aria-expanded={shownPlan === finishedAt}
+                      onClick={() =>
+                        showPlan(
+                          shownPlan === finishedAt ? undefined : finishedAt,
+                        )
+                      }
+                    >
+                      {shownPlan === finishedAt
+                        ? "Ocultar plan de hoy"
+                        : "Ver plan de hoy"}
+                    </button>
+                  )}
+                  {(!doneToday || shownPlan === finishedAt) && (
+                    <>
+                      <p>
+                        {day.list.length} ejercicios ·{" "}
+                        {day.list.reduce((v, m) => v + m.n, 0)} series
+                      </p>
+                      <section>
+                        {day.list.map((m, i) => (
+                          <div key={i} className="between row launch-row">
+                            <button
+                              className="between launch"
+                              onClick={() => {
+                                if (
+                                  confirm(
+                                    "¿Empezar la sesión por " + m.name + "?",
+                                  )
+                                )
+                                  start(day, names[wd], i);
+                              }}
+                            >
+                              {m.name}
+                              <small>
+                                {m.n} × {m.min}
+                                {m.max !== m.min ? "–" + m.max : ""} {label(m)}
+                              </small>
+                            </button>
+                            <CopyName name={m.name} />
+                          </div>
+                        ))}
+                      </section>
+                    </>
+                  )}
                   <button
-                    className="primary"
-                    onClick={() => start(day, names[wd])}
+                    className={doneToday ? "wide" : "primary"}
+                    onClick={() => {
+                      if (
+                        !doneToday ||
+                        confirm(
+                          "Ya guardaste esta sesión. ¿Iniciar otra sin modificar la anterior?",
+                        )
+                      )
+                        start(day, names[wd]);
+                    }}
                   >
                     Empezar entrenamiento
                   </button>
@@ -909,19 +1008,16 @@ function App({ apply }: { apply: () => void }) {
               >
                 Entrenamiento libre
               </button>
-              {cycle &&
-                savedToday.some(
-                  (a) => !day.list.length || a.title !== title(day),
-                ) && (
-                  <details className="guidance">
-                    <summary>Otros entrenamientos guardados hoy</summary>
-                    {savedToday
-                      .filter((a) => !day.list.length || a.title !== title(day))
-                      .map((a) => (
-                        <Recap key={a.start} session={a} />
-                      ))}
-                  </details>
-                )}
+              {cycle && savedToday.some((a) => !matchesToday(a)) && (
+                <details className="guidance">
+                  <summary>Otros entrenamientos guardados hoy</summary>
+                  {savedToday
+                    .filter((a) => !matchesToday(a))
+                    .map((a) => (
+                      <Recap key={a.start} session={a} />
+                    ))}
+                </details>
+              )}
             </>
           ) : (
             <>
@@ -946,6 +1042,7 @@ function App({ apply }: { apply: () => void }) {
                   <section className="work">
                     <div className="between">
                       <h2>{x.name}</h2>
+                      <CopyName name={x.name} />
                       <button
                         aria-label="Historial y notas"
                         onClick={() => {
@@ -1161,7 +1258,7 @@ function App({ apply }: { apply: () => void }) {
                   </section>
                 </>
               )}
-              <Timer refresh={() => save(s)} />
+
               {x && (
                 <div className="session-dock">
                   <button

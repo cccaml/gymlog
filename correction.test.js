@@ -77,6 +77,7 @@ try {
   );
   await btn("Cerrar");
   await click("Hoy");
+  await click("Ver plan de hoy");
   await p.locator(".launch").filter({ hasText: "Flexiones" }).waitFor();
   console.log("Corrección, cancelación, volumen y plantilla OK");
 } finally {
