@@ -14,7 +14,7 @@ import {
   weekday,
   local,
   groups,
-  plan,
+  scheduled,
   count,
   effective,
   norm,
@@ -54,7 +54,7 @@ export function Calendar({ d }: { d: Data }) {
   );
   const state = (a: string) => {
     if (sessions.some((s) => s.day === a)) return "Entrenado";
-    const day = plan(d, a)[weekday(a)];
+    const day = scheduled(d, a);
     return day.rest
       ? "Descanso"
       : day.list.length
@@ -65,9 +65,7 @@ export function Calendar({ d }: { d: Data }) {
   };
   const planned = dates.filter(
     (a) =>
-      a <= date() &&
-      plan(d, a)[weekday(a)].list.length &&
-      state(a) !== "Pendiente",
+      a <= date() && scheduled(d, a).list.length && state(a) !== "Pendiente",
   );
   const hits = planned.filter((a) => state(a) === "Entrenado").length;
   const stats = dates.map(state),
@@ -256,7 +254,19 @@ const schema = z
     body: z.record(z.iso.date(), pos.positive()),
     sessions: z.array(session),
     plans: z.array(
-      z.object({ from: z.iso.date(), week: z.array(day).length(7) }),
+      z
+        .object({
+          from: z.iso.date(),
+          week: z.array(day),
+          cycle: z
+            .object({
+              start: z.iso.date(),
+              delays: z.array(z.iso.date()),
+              phases: z.boolean(),
+            })
+            .optional(),
+        })
+        .refine((p) => p.week.length === (p.cycle ? 8 : 7)),
     ),
   })
   .refine(

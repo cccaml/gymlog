@@ -35,3 +35,9 @@ Base afe85242 verificada con main, docs y el ZIP de la fase 3. Se guarda el índ
 Pasaron npm run build, node import.test.js (privado), excel.test.js, measures.test.js, alternatives.test.js y Playwright en Chromium y WebKit a 402 × 874, claro y oscuro. Se verificaron los controles táctiles, la recarga sin conexión fuera de orden y la restauración de respaldos actual y v1. La prueba v1 reveló que al completar la última serie se perdía la selección tras recargar. Se corrigió y se repitieron las pruebas. Falta probar en un iPhone físico.
 
 Siguiente paso previsto para la fase 5 — comprobar la actualización desde una versión anterior, documentar los pasos y consolidar el ZIP con el resultado de Pages.
+
+## Ciclos de ocho días y metas por ejercicio · 18 de diciembre de 2026
+
+Base e7d686ef. Programación por fecha local con dosificación opcional, aplazamiento reversible, calendario, sesiones y respaldo. Las metas orientativas dejan el registro bajo control del usuario.
+
+Pasaron la compilación, importación privada, Excel, medidas, alternativas, cycle.test.js y test.js en Chromium y WebKit. Comprobados 84 días simulados, cambio de año, ambos temas, ciclo de ocho posiciones, fecha futura, aplazar y deshacer, reabrir offline y restaurar JSON. Pendiente iPhone físico.

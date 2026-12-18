@@ -1,6 +1,13 @@
 import {
   units,
   resumeIndex,
+  activePlan,
+  rotation,
+  scheduled,
+  scaled,
+  slots,
+  targetHint,
+  type Cycle,
   alternative,
   progression,
   remember,
@@ -398,11 +405,16 @@ function App({ apply }: { apply: () => void }) {
     [draft, F] = useState<Row | null>(null),
     [busy, B] = useState(false),
     [issues, U] = useState<string[]>([]),
+    [draftCycle, setCycle] = useState<Cycle>(),
     [seen, S] = useState<number[]>([]);
   const today = date(),
-    wd = weekday(today),
+    cycle = activePlan(d, today)?.cycle,
+    turn = cycle && rotation(cycle, today),
+    wd = turn?.index ?? weekday(today),
+    names = cycle ? slots : days,
+    editNames = week.length === 8 ? slots : days,
     schedule = plan(d, today),
-    day = schedule[wd],
+    day = scheduled(d, today),
     s = d.sessions.findLast((q) => !q.end),
     x = s?.items[idx],
     next = x?.rows.find((r) => !r.at),
@@ -463,6 +475,7 @@ function App({ apply }: { apply: () => void }) {
     }
   }
   const open = (i: number) => {
+    setCycle(cycle);
     W(structuredClone(schedule));
     I(i);
     S([i]);
@@ -481,8 +494,14 @@ function App({ apply }: { apply: () => void }) {
     if (!seen.length || issues.length)
       return alert("Revisa las líneas indicadas antes de guardar.");
     for (const i of seen) for (const m of week[i].list) remember(d, m);
+    if (
+      draftCycle &&
+      modal === "Revisar rutina" &&
+      (!draftCycle.start || draftCycle.start < today)
+    )
+      return alert("Elige hoy o una fecha futura.");
     d.plans = d.plans.filter((p) => p.from !== today);
-    d.plans.push({ from: today, week });
+    d.plans.push({ from: today, week, cycle: draftCycle });
     save();
     M("");
   }
@@ -564,9 +583,13 @@ function App({ apply }: { apply: () => void }) {
     <button
       key={i}
       className={a.rest ? "pick rest-day" : "pick"}
-      onClick={() => (tab === 1 ? open(i) : start(a, days[i]))}
+      onClick={() =>
+        tab === 1 ? open(i) : start(scaled(a, turn?.phase ?? ""), names[i])
+      }
     >
-      <small>{days[i].slice(0, 3).toUpperCase()}</small>
+      <small>
+        {cycle ? "D" + (i + 1) : names[i].slice(0, 3).toUpperCase()}
+      </small>
       <div>
         {a.rest && <Moon size={18} aria-hidden="true" />}
         {title(a)}
@@ -684,7 +707,24 @@ function App({ apply }: { apply: () => void }) {
         )}
       {tab === 0 && (
         <>
-          <h1>{s?.title ?? title(day)}</h1>
+          {cycle && turn && !s && (
+            <p className="accent">
+              {turn.elapsed < 0
+                ? "Inicio · " + cycle.start
+                : turn.paused
+                  ? "Aplazado · Mañana toca " + title(schedule[wd])
+                  : "Día " +
+                    (wd + 1) +
+                    " de 8 · Vuelta " +
+                    turn.round +
+                    " · " +
+                    turn.phase}
+            </p>
+          )}
+          <h1>
+            {s?.title ??
+              (turn && turn.elapsed < 0 ? "Ciclo programado" : title(day))}
+          </h1>
           {!s ? (
             <>
               {d.sessions
@@ -706,7 +746,7 @@ function App({ apply }: { apply: () => void }) {
                         className="between row launch"
                         onClick={() => {
                           if (confirm("¿Empezar la sesión por " + m.name + "?"))
-                            start(day, days[wd], i);
+                            start(day, names[wd], i);
                         }}
                       >
                         {m.name}
@@ -719,13 +759,45 @@ function App({ apply }: { apply: () => void }) {
                   </section>
                   <button
                     className="primary"
-                    onClick={() => start(day, days[wd])}
+                    onClick={() => start(day, names[wd])}
                   >
                     Empezar entrenamiento
                   </button>
                 </>
               )}
-              {!day.list.length && (
+              {cycle &&
+                turn &&
+                turn.elapsed >= 0 &&
+                (turn.paused || day.list.length > 0) &&
+                !d.sessions.some((log) => log.day === today && count(log)) && (
+                  <button
+                    className="wide"
+                    disabled={busy}
+                    onClick={() => {
+                      if (
+                        !confirm(
+                          turn.paused
+                            ? "¿Recuperar la sesión de hoy?"
+                            : "¿Mover la sesión de hoy y el resto del ciclo un día?",
+                        )
+                      )
+                        return;
+                      const delays = turn.paused
+                        ? cycle.delays.filter((a) => a !== today)
+                        : [...cycle.delays, today];
+                      d.plans = d.plans.filter((p) => p.from !== today);
+                      d.plans.push({
+                        from: today,
+                        week: schedule,
+                        cycle: { ...cycle, delays },
+                      });
+                      save();
+                    }}
+                  >
+                    {turn.paused ? "Deshacer aplazamiento" : "Aplazar a mañana"}
+                  </button>
+                )}
+              {!day.list.length && (!turn || turn.elapsed >= 0) && (
                 <section>
                   <Dumbbell size={32} />
                   <h2>{day.rest ? "Día de descanso" : "Prepara tu semana"}</h2>
@@ -794,7 +866,7 @@ function App({ apply }: { apply: () => void }) {
                       x.measure === "time") && (
                       <p className="accent">
                         {[
-                          x.pair ? "Peso por mancuerna (2)" : "",
+                          x.pair ? "Peso por unidad (2)" : "",
                           x.measure === "side"
                             ? "Reps por lado (ambos lados)"
                             : x.measure === "time"
@@ -812,6 +884,15 @@ function App({ apply }: { apply: () => void }) {
                           .map((r) => description(x, r))
                           .join(" / ")}
                       </sub>
+                    )}
+                    {s && activePlan(d, s.day)?.cycle && (
+                      <p className="accent">
+                        {targetHint(
+                          x,
+                          previous[0],
+                          rotation(activePlan(d, s.day)!.cycle!, s.day).phase,
+                        )}
+                      </p>
                     )}
                     {progression(x) && (
                       <details className="guidance">
@@ -1061,6 +1142,12 @@ function App({ apply }: { apply: () => void }) {
                 ].join(" · ")
               : "Semana habitual"}
           </p>
+          {cycle && turn && (
+            <p>
+              Ciclo de 8 días · Desde {cycle.start} · Series base
+              {cycle.phases ? " · Inicio y descarga automáticos" : ""}
+            </p>
+          )}
           {schedule.map(pick)}
           <button className="primary" onClick={() => M("Pegar rutina")}>
             Pegar rutina
@@ -1158,12 +1245,19 @@ function App({ apply }: { apply: () => void }) {
                 />
                 <p>
                   Pega texto simple o copia las 11 columnas desde Excel. Solo se
-                  reemplazan los días incluidos.
+                  reemplazan los días incluidos en el mismo formato. Para un
+                  ciclo usa la tabla con Día 1 hasta Día 8 en la primera
+                  columna. Cambiar de formato sustituye el plan completo.
                 </p>
                 <button
                   className="primary"
                   onClick={() => {
                     const a = parse(raw, structuredClone(schedule));
+                    setCycle(
+                      a.week.length === 8
+                        ? { start: today, delays: [], phases: true }
+                        : undefined,
+                    );
                     applyGroups(d, a);
                     U(a.issues);
                     S(a.seen);
@@ -1181,6 +1275,41 @@ function App({ apply }: { apply: () => void }) {
                   <button onClick={() => M("Pegar rutina")}>
                     ← Corregir texto
                   </button>
+                )}
+                {modal === "Revisar rutina" && draftCycle && (
+                  <section>
+                    <h3>Ciclo de 8 días</h3>
+                    <label>
+                      Fecha del día 1
+                      <input
+                        type="date"
+                        min={today}
+                        value={draftCycle.start}
+                        onChange={(e) =>
+                          setCycle({ ...draftCycle, start: e.target.value })
+                        }
+                      />
+                    </label>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={draftCycle.phases}
+                        onChange={(e) =>
+                          setCycle({ ...draftCycle, phases: e.target.checked })
+                        }
+                      />{" "}
+                      Ajustar series automáticamente
+                    </label>
+                    <p>
+                      Primera vuelta con máximo dos series por ejercicio. Sexta
+                      vuelta con la mitad, redondeada hacia abajo. Mínimo una.
+                      Las demás usan las series base.
+                    </p>
+                    <p>
+                      Al guardar se sustituye el plan desde hoy. El historial se
+                      conserva.
+                    </p>
+                  </section>
                 )}
                 {(!seen.length || issues.length > 0) && (
                   <div role="alert">
@@ -1225,7 +1354,7 @@ function App({ apply }: { apply: () => void }) {
                         }
                       >
                         <summary>
-                          {days[i]} ·{" "}
+                          {editNames[i]} ·{" "}
                           {a.rest ? "Descanso" : a.list.length + " ejercicios"}{" "}
                           {a.list.some((m) => !valid(m)) ? "⚠" : ""}
                         </summary>
@@ -1268,7 +1397,8 @@ function App({ apply }: { apply: () => void }) {
                           >
                             {!valid(m) && (
                               <p>
-                                {days[i]} · {m.name || "Ejercicio " + (j + 1)} ·{" "}
+                                {editNames[i]} ·{" "}
+                                {m.name || "Ejercicio " + (j + 1)} ·{" "}
                                 {message(m)}
                               </p>
                             )}

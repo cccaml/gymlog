@@ -78,7 +78,7 @@ export type Session = {
 export type Data = {
   classifications?: Record<string, string>;
   v: 1;
-  plans: { from: string; week: Day[] }[];
+  plans: { from: string; week: Day[]; cycle?: Cycle }[];
   sessions: Session[];
   notes: Record<string, string>;
   timer: number;
@@ -189,7 +189,7 @@ function range(value: string, limit: number, lower = 1) {
     high = +(m[2] ?? m[1]);
   if (low >= lower && high >= low && high <= limit) return { low, high };
 }
-function sheet(raw: string, week: Day[]) {
+function sheet(raw: string, week: Day[], names = days) {
   const { rows, quoted } = readCells(raw);
   const issues: string[] = [],
     seen = new Set<number>();
@@ -231,14 +231,14 @@ function sheet(raw: string, week: Day[]) {
       unit,
       progression,
     ] = c;
-    const i = days.findIndex((d) => norm(d) === norm(day));
+    const i = names.findIndex((d) => norm(d) === norm(day));
     if (i < 0) {
       fail("Escribe el día completo.");
       continue;
     }
     const off = norm(title) === "descanso";
     if (seen.has(i) && (norm(week[i].title) !== norm(title) || off)) {
-      fail("Hay sesiones incompatibles para " + days[i] + ".");
+      fail("Hay sesiones incompatibles para " + names[i] + ".");
       continue;
     }
     if (off && c.slice(2).some(Boolean)) {
@@ -331,6 +331,14 @@ function sheet(raw: string, week: Day[]) {
 }
 export function parse(raw: string, week: Day[]) {
   raw = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+  if (/^d[ií]a [1-8]\t/im.test(raw)) {
+    const a = sheet(raw, slots.map(blank), slots);
+    if (a.seen.length !== 8)
+      a.issues.push("Incluye los ocho días, también los descansos.");
+    a.seen.sort((a, b) => a - b);
+    return a;
+  }
+  if (week.length === 8) week = days.map(blank);
   if (raw.split("\n").some((line) => line.split("\t").length >= 3))
     return sheet(raw, week);
 
@@ -539,5 +547,98 @@ export function resumeIndex(session?: Session) {
   return Math.max(
     0,
     session.items.findIndex((x) => !x.skip && x.rows.some((r) => !r.at)),
+  );
+}
+
+export const slots = Array.from({ length: 8 }, (_, i) => "Día " + (i + 1));
+export type Cycle = { start: string; delays: string[]; phases: boolean };
+export const activePlan = (d: Data, on: string) =>
+  d.plans.findLast((p) => p.from <= on);
+export function rotation(c: Cycle, on: string) {
+  // UTC dates count calendar days, regardless of daylight-saving transitions.
+  const elapsed =
+    (Date.parse(on) - Date.parse(c.start)) / 86400000 -
+    c.delays.filter((a) => a < on).length;
+  const paused = c.delays.includes(on);
+  const index = Math.max(0, elapsed) % 8;
+  const round = 1 + Math.floor(Math.max(0, elapsed) / 8);
+  const phase = !c.phases
+    ? "Libre"
+    : round === 1
+      ? "Inicio"
+      : round === 6
+        ? "Descarga"
+        : "Base";
+  return { elapsed, index, paused, round, phase };
+}
+export function scaled(a: Day, phase: string) {
+  if (phase !== "Inicio" && phase !== "Descarga") return a;
+  return {
+    ...a,
+    list: a.list.map((m) => ({
+      ...m,
+      n:
+        phase === "Inicio"
+          ? Math.min(2, m.n)
+          : Math.max(1, Math.floor(m.n / 2)),
+    })),
+  };
+}
+export function scheduled(d: Data, on: string) {
+  const p = activePlan(d, on);
+  if (!p) return blank();
+  if (!p.cycle) return p.week[weekday(on)];
+  const t = rotation(p.cycle, on);
+  return t.elapsed < 0
+    ? blank()
+    : t.paused
+      ? { ...blank(), rest: true }
+      : scaled(p.week[t.index], t.phase);
+}
+export function targetHint(
+  x: Item,
+  last: ReturnType<typeof history>[number] | undefined,
+  phase: string,
+) {
+  if (phase === "Descarga")
+    return "Descarga · Deja 4 o más en reserva. Reduce la carga si lo necesitas.";
+  if (phase === "Inicio")
+    return "Inicio · Ajusta la carga con margen de 3 repeticiones.";
+  if (/manten(im(iento)?)?\b/.test(norm(progression(x))))
+    return "Mantenimiento · Conserva el esfuerzo indicado.";
+  if (
+    !last ||
+    !last.s.end ||
+    last.x.skip ||
+    last.rows.length !== x.n ||
+    last.x.min !== x.min ||
+    last.x.max !== x.max
+  )
+    return "Establece una referencia con buena técnica.";
+  const rows = last.rows;
+  const time = x.measure === "time";
+  if (
+    rows.some(
+      (r) =>
+        r.kg !== rows[0].kg ||
+        r.r < x.min ||
+        (!time && (!r.rir || r.rir === "0")),
+    )
+  )
+    return "Repite con control antes de subir. Registra el RIR de cada serie.";
+  const low = Math.min(...rows.map((r) => r.r));
+  if (low >= x.max)
+    return time || !rows[0].kg
+      ? "Rango completo · Mantén la postura o mejora el recorrido."
+      : "Si mantienes la técnica, prueba el menor aumento disponible y vuelve a " +
+          x.min +
+          (x.measure === "side" ? " por lado." : " repeticiones.");
+  const reps = rows.map((r) => r.r);
+  reps[reps.indexOf(low)] = Math.min(x.max, low + (time ? 5 : 1));
+  return (
+    "Meta orientativa · " +
+    reps.join(" / ") +
+    (time ? " s" : x.measure === "side" ? " por lado" : " reps") +
+    " · Misma carga si mantienes la técnica."
   );
 }

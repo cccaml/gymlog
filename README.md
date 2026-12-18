@@ -88,3 +88,13 @@ Los grupos guardados se recuerdan en el dispositivo y viajan en el respaldo JSON
 En Hoy, toca el botón de lista junto a Registrar serie para cambiar de ejercicio. Puedes volver a Hoy desde otra pestaña siguiendo el punto de la barra inferior. GymLog recuerda la selección en el teléfono aunque todavía no hayas marcado una serie en ese ejercicio. Las series cuentan al registrarlas. Si cierras con cambios sin confirmar, vuelve a revisarlos.
 
 Al restaurar un respaldo anterior sin posición guardada, GymLog abre el primer ejercicio pendiente que no hayas saltado. Si ya completaste todos, abre el primero para revisar la sesión.
+
+## Ciclo de ocho días
+
+En Rutina → Pegar rutina usa las 11 columnas de Excel. En la primera columna sustituye los nombres de la semana por Día 1 a Día 8. Incluye los ocho días. Para descansar escribe Descanso en la segunda columna y deja vacías las otras nueve. Elige la fecha inicial en la revisión. Al guardar se reemplaza la programación desde hoy. Antes de la fecha elegida aparecerá Ciclo programado.
+
+Con el ajuste automático, la primera vuelta limita cada ejercicio a dos series. En la sexta se hace la mitad del número base, redondeando hacia abajo con mínimo una. El resto usa el volumen base. El ciclo continúa hasta que cambies de plan. Puedes desmarcar el ajuste al importar.
+
+En Hoy, Aplazar a mañana desplaza la sesión y las siguientes. Se puede deshacer el mismo día antes de registrar. Si no pulsas el botón, el calendario sigue avanzando por fecha. Entrenar otro día es una sesión puntual. La meta sugerida usa la última sesión compatible y el RIR registrado. No cambia el peso ni marca series. Para volver a una semana importa una programación con los nombres de los días de lunes a domingo.
+
+Para actualizar, exporta un JSON desde la app instalada, ábrela con conexión, cierra todas las ventanas de GymLog y vuelve a abrirla. En Pegar rutina debe aparecer la indicación de Día 1 a Día 8. Evita desinstalar o borrar los datos del sitio.
