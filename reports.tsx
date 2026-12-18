@@ -35,10 +35,12 @@ const volume = (s: Session) =>
 export function Calendar({
   d,
   busy,
+  editRecorded,
   toggleTrial,
 }: {
   d: Data;
   busy: boolean;
+  editRecorded: (log: Session, position: number) => void;
   toggleTrial: (log: Session) => void;
 }) {
   const [offset, O] = useState(0),
@@ -190,6 +192,15 @@ export function Calendar({
                         )
                         .join(" · ") || "Sin series"}
                     </sub>
+                    {x.rows.some((r) => r.at) && (
+                      <button
+                        className="wide"
+                        disabled={busy}
+                        onClick={() => editRecorded(a, i)}
+                      >
+                        Editar ejercicio
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>

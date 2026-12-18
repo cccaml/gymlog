@@ -537,6 +537,50 @@ function App({ apply }: { apply: () => void }) {
     E(move());
     M(change ? "Cambiar ejercicio" : "Agregar ejercicio");
   };
+  const [correction, setCorrection] = useState<{
+    log: Session;
+    position: number;
+    entry: Item;
+  }>();
+  function editRecorded(log: Session, position: number) {
+    if (busy) return;
+    setCorrection({
+      log,
+      position,
+      entry: structuredClone(log.items[position]),
+    });
+    M("Editar ejercicio");
+  }
+  function saveCorrection() {
+    if (!correction || busy) return;
+    const { log, position, entry } = correction;
+    const original = log.items[position];
+    entry.name = entry.name.trim();
+    if (!entry.name || !groups.includes(entry.g))
+      return alert("Revisa el nombre y el grupo.");
+    if (
+      entry.rows.some(
+        (r) =>
+          r.at &&
+          (!Number.isFinite(r.kg) ||
+            r.kg < 0 ||
+            r.kg > 9999 ||
+            !Number.isInteger(r.r) ||
+            r.r < 1 ||
+            r.r > 999),
+      )
+    )
+      return alert("Revisa los kilos y las repeticiones o segundos.");
+    if (norm(original.name) !== norm(entry.name)) {
+      delete entry.source;
+      delete entry.progression;
+      delete entry.alternative;
+    }
+    log.items[position] = entry;
+    save(log);
+    setCorrection(undefined);
+    M("");
+  }
   const [batch, setBatch] = useState<Row[]>([]);
   function finishExercise() {
     if (!s || !x || busy || x.skip || !batch.length) return;
@@ -648,14 +692,14 @@ function App({ apply }: { apply: () => void }) {
     save(s);
     select(0);
   };
-  const fields = (r: Row) => (
+  const fields = (r: Row, movement = x) => (
     <>
       <Num label="Peso" decimal value={r.kg} set={(v) => (r.kg = v)} />
       <Num
         label={
-          x?.measure === "time"
+          movement?.measure === "time"
             ? "Segundos"
-            : x?.measure === "side"
+            : movement?.measure === "side"
               ? "Repeticiones por lado"
               : "Repeticiones"
         }
@@ -1029,6 +1073,15 @@ function App({ apply }: { apply: () => void }) {
                         </button>
                       </div>
                     ))}
+                    {x.rows.some((r) => r.at) && (
+                      <button
+                        className="wide"
+                        disabled={busy}
+                        onClick={() => editRecorded(s, idx)}
+                      >
+                        Editar ejercicio
+                      </button>
+                    )}
                     {next && !x.skip && (
                       <div
                         className="quick"
@@ -1210,6 +1263,7 @@ function App({ apply }: { apply: () => void }) {
       )}
       {tab === 2 && (
         <Calendar
+          editRecorded={editRecorded}
           d={d}
           busy={busy}
           toggleTrial={(log) => {
@@ -1758,6 +1812,101 @@ function App({ apply }: { apply: () => void }) {
                 </button>
               </>
             )}
+            {modal === "Editar ejercicio" &&
+              correction &&
+              (() => {
+                const { entry, log, position } = correction;
+                const original = log.items[position];
+                return (
+                  <>
+                    <p>
+                      Solo cambia este registro del {prettyDate(log.day)}. La
+                      rutina queda igual.
+                    </p>
+                    <label>
+                      Nombre
+                      <input
+                        aria-label="Nombre del ejercicio"
+                        list="catalog"
+                        value={entry.name}
+                        onChange={(e) => {
+                          entry.name = e.target.value;
+                          refresh();
+                        }}
+                      />
+                    </label>
+                    <label>
+                      Grupo muscular
+                      <select
+                        value={entry.g}
+                        onChange={(e) => {
+                          entry.g = e.target.value;
+                          refresh();
+                        }}
+                      >
+                        {groups.map((g) => (
+                          <option key={g}>{g}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Peso registrado
+                      <select
+                        aria-label="Peso registrado"
+                        value={entry.pair ? "pair" : "total"}
+                        onChange={(e) => {
+                          entry.pair = e.target.value === "pair";
+                          refresh();
+                        }}
+                      >
+                        <option value="total">kg totales</option>
+                        <option value="pair">
+                          kg por unidad (dos mancuernas)
+                        </option>
+                      </select>
+                    </label>
+                    {Boolean(original.pair) !== Boolean(entry.pair) && (
+                      <p className="accent">
+                        Revisa cada peso. Los números no se convierten
+                        automáticamente.
+                      </p>
+                    )}
+                    <div className="line">
+                      <small>Serie</small>
+                      <small>{kgLabel(entry)}</small>
+                      <small>{label(entry)}</small>
+                      <small>RIR</small>
+                    </div>
+                    {entry.rows.map((r, i) =>
+                      r.at ? (
+                        <div className="line" key={i}>
+                          <b>
+                            {r.warm
+                              ? "C"
+                              : entry.rows
+                                  .slice(0, i + 1)
+                                  .filter((a) => !a.warm).length}
+                          </b>
+                          {fields(r, entry)}
+                        </div>
+                      ) : null,
+                    )}
+                    {entry.rows.some((r) => !r.at) && (
+                      <p>
+                        Revisa el peso de las series pendientes antes de
+                        registrarlas.
+                      </p>
+                    )}
+                    <button
+                      className="primary"
+                      disabled={busy}
+                      onClick={saveCorrection}
+                    >
+                      Guardar cambios
+                    </button>
+                  </>
+                );
+              })()}
             {draft && x && s && (
               <>
                 <p>

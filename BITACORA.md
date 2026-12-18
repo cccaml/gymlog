@@ -59,3 +59,9 @@ Compilación y pruebas de importación, Excel, unidades, ciclo y alternativas co
 Calendario permite excluir una sesión terminada sin borrarla. Se puede volver a contar desde la misma fecha. Las pruebas siguen en el respaldo, fuera del cálculo de volumen, grupos, cumplimiento, marcas, precarga y sugerencias.
 
 Pasaron compilación, importación, ciclo, Excel, medidas, alternativas, precarga y pruebas de interfaz en Chromium y WebKit. Se comprobó exclusión, recarga y reversión en date.test.js. Falta comprobar en iPhone físico.
+
+## Corrección del registro · 18 de diciembre de 2026
+
+Editar ejercicio en la sesión y el calendario permite corregir nombre, grupo, peso total o por unidad, valores de las series registradas y RIR. Se mantiene la plantilla, las marcas temporales y el estado de calentamiento. El cambio de unidad requiere revisar manualmente los kilos.
+
+Pasaron compilación, importación, Excel, ciclo, medidas, alternativas, test.js, date.test.js y correction.test.js. Se comprobó la edición antes y después de finalizar, cancelar, recargar y recalcular el volumen en Chromium y WebKit. Pendiente iPhone físico.
