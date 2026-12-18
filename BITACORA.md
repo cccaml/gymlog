@@ -65,3 +65,9 @@ Pasaron compilación, importación, ciclo, Excel, medidas, alternativas, precarg
 Editar ejercicio en la sesión y el calendario permite corregir nombre, grupo, peso total o por unidad, valores de las series registradas y RIR. Se mantiene la plantilla, las marcas temporales y el estado de calentamiento. El cambio de unidad requiere revisar manualmente los kilos.
 
 Pasaron compilación, importación, Excel, ciclo, medidas, alternativas, test.js, date.test.js y correction.test.js. Se comprobó la edición antes y después de finalizar, cancelar, recargar y recalcular el volumen en Chromium y WebKit. Pendiente iPhone físico.
+
+## Actualizar desde la app · 18 de diciembre de 2026
+
+Ajustes muestra la versión y permite buscar actualizaciones. Al volver al primer plano se comprueba si hay una versión descargada. Se aplica por decisión del usuario, con aviso durante un entrenamiento. IndexedDB y el formato de respaldo permanecen intactos.
+
+Pasaron compilación, importación, Excel, ciclo, medidas, alternativas y test.js. En Chromium y WebKit se pasó de la compilación anterior a la nueva y se simuló otra actualización con una sesión abierta. Se verificaron cancelación, aplicación y reanudación sin conexión con la rutina y la primera serie conservadas. Falta comprobar el comportamiento de la app instalada en un iPhone físico.

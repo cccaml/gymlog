@@ -1,3 +1,4 @@
+import { Updates, useUpdates } from "./updates";
 import {
   units,
   resumeIndex,
@@ -396,6 +397,7 @@ function Recap({ session }: { session: Session }) {
 function App({ apply }: { apply: () => void }) {
   const [, render] = useState(0),
     refresh = () => render((v) => v + 1);
+  const updates = useUpdates();
   const [tab, T] = useState(0),
     [modal, M] = useState(""),
     [week, W] = useState<Day[]>([]),
@@ -765,6 +767,11 @@ function App({ apply }: { apply: () => void }) {
             Han pasado 14 días · Exportar respaldo
           </button>
         )}
+      {updates.ready && !s && !modal && tab === 0 && (
+        <button className="wide accent" onClick={() => M("Ajustes")}>
+          Actualización lista · Ver en Ajustes
+        </button>
+      )}
       {tab === 0 && (
         <>
           {cycle && turn && !s && (
@@ -1963,6 +1970,7 @@ function App({ apply }: { apply: () => void }) {
                       : "Elige Sistema para seguir el tema del iPhone."}
                   </small>
                 </section>
+                <Updates updates={updates} busy={busy} training={!!s} />
                 <Backup d={d} save={(a) => save(undefined, a)} />
               </>
             )}

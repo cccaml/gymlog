@@ -98,3 +98,7 @@ Con el ajuste automático, la primera vuelta limita cada ejercicio a dos series.
 En Hoy, Aplazar a mañana desplaza la sesión y las siguientes. Se puede deshacer el mismo día antes de registrar. Si no pulsas el botón, el calendario sigue avanzando por fecha. Entrenar otro día es una sesión puntual. La meta sugerida usa la última sesión compatible y el RIR registrado. No cambia el peso ni marca series. Para volver a una semana importa una programación con los nombres de los días de lunes a domingo.
 
 Para actualizar, exporta un JSON desde la app instalada, ábrela con conexión, cierra todas las ventanas de GymLog y vuelve a abrirla. En Pegar rutina debe aparecer la indicación de Día 1 a Día 8. Evita desinstalar o borrar los datos del sitio.
+
+## Actualizaciones desde el ícono
+
+Usa siempre la misma instalación. En Ajustes → Buscar actualizaciones, pulsa Aplicar actualización cuando esté lista. Confirma primero los valores que estés editando. Si todavía no aparece este menú, abre la app con conexión, deja que descargue el cambio, ciérrala por completo y ábrela de nuevo. No borres los datos ni desinstales la app para actualizar. Exporta JSON periódicamente a Archivos para tener una copia independiente del dispositivo.
